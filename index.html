@@ -2,18 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RONIN 360 — Laser Blade Arcade</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RONIN 360°" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>RONIN 360° — Laser Blade Arcade</title>
   <style>
-/* RONIN 360 — Classic Flash Arcade Styling */
+/* RONIN 360 — Classic Flash Arcade + Mobile PWA & Competitive Hub Styling */
 :root {
   --bg-deep: #0b0d17;
   --ink: #0f1220;
-  --card-bg: rgba(18, 22, 38, 0.94);
-  --card-border: #10131f;
+  --card-bg: rgba(16, 20, 36, 0.96);
+  --card-border: #090b12;
   --accent: #00f0ff;
   --accent-2: #ff3b5c;
   --gold: #ffe14d;
+  --green: #39ff88;
   --text: #f4f7ff;
   --muted: #9aa7c7;
 }
@@ -24,15 +32,20 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   background: radial-gradient(circle at 50% 25%, #1d2240 0%, #0b0d17 72%);
   color: var(--text);
   font-family: 'Segoe UI', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,14 +57,14 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: env(safe-area-inset-top, 6px) env(safe-area-inset-right, 6px) env(safe-area-inset-bottom, 6px) env(safe-area-inset-left, 6px);
 }
 
 .stage-frame {
   position: relative;
-  width: min(960px, 100%, calc((100vh - 24px) * 16 / 9));
+  width: min(960px, 100%, calc((100dvh - 16px) * 16 / 9));
   aspect-ratio: 16 / 9;
-  border: 5px solid #090b12;
+  border: 4px solid #090b12;
   border-radius: 14px;
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.12),
@@ -61,15 +74,122 @@ html, body {
   background: #101426;
 }
 
+/* Mobile portrait/small screens: fill width cleanly and allow full touch height */
+@media (max-width: 760px) {
+  .cabinet-wrap {
+    padding: 0;
+  }
+  .stage-frame {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    border: none;
+  }
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  background: #0d1228;
   cursor: crosshair;
+  touch-action: none;
 }
 
 .hidden {
   display: none !important;
+}
+
+/* Split-screen multi-touch zones (Mobile/Touch) */
+.split-touch {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  z-index: 8;
+  touch-action: none;
+}
+
+.touch-zone {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 18px;
+  touch-action: none;
+  transition: background 0.1s ease;
+}
+
+.zone-left {
+  justify-content: flex-start;
+  border-right: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+.zone-right {
+  justify-content: flex-end;
+}
+
+.touch-zone.pressed-left {
+  background: radial-gradient(circle at 25% 75%, rgba(0, 240, 255, 0.14), transparent 65%);
+}
+
+.touch-zone.pressed-right {
+  background: radial-gradient(circle at 75% 75%, rgba(255, 59, 92, 0.16), transparent 65%);
+}
+
+.zone-hint {
+  background: rgba(10, 13, 24, 0.56);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.78);
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.zone-hint span {
+  font-size: 9px;
+  color: var(--accent);
+}
+
+.zone-right .zone-hint span {
+  color: #ff6b86;
+}
+
+.split-touch.faded .zone-hint {
+  opacity: 0.22;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .split-touch {
+    display: none !important;
+  }
+}
+
+/* Mid-run Rival Passed Banner */
+.rival-toast {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-8deg);
+  background: linear-gradient(90deg, #ffe14d, #ff9d1c);
+  color: #090b12;
+  border: 3px solid #090b12;
+  border-radius: 999px;
+  padding: 4px 16px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 0 #090b12, 0 0 18px rgba(255, 225, 77, 0.6);
+  pointer-events: none;
+  z-index: 15;
+  white-space: nowrap;
+  animation: comboPop 0.22s ease-out;
 }
 
 /* HUD */
@@ -78,7 +198,7 @@ html, body {
   top: 0;
   left: 0;
   right: 0;
-  padding: 12px 16px;
+  padding: 10px 14px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -89,7 +209,7 @@ html, body {
 .hud-left, .hud-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hud-left {
@@ -100,22 +220,21 @@ html, body {
 
 .lives-box {
   display: flex;
-  gap: 6px;
-  background: rgba(11, 14, 24, 0.78);
+  gap: 5px;
+  background: rgba(11, 14, 24, 0.8);
   border: 3px solid #090b12;
   border-radius: 999px;
-  padding: 5px 11px;
+  padding: 4px 10px;
   box-shadow: 0 3px 0 #090b12;
 }
 
 .life-seal {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
-  line-height: 1;
+  font-size: 15px;
   color: #ff4265;
   text-shadow: 0 0 8px rgba(255, 66, 101, 0.8), 0 2px 0 #090b12;
   transition: transform 0.2s ease, opacity 0.2s ease;
@@ -131,20 +250,20 @@ html, body {
 .jump-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: rgba(11, 14, 24, 0.72);
   border: 2px solid #090b12;
   border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 10px;
+  padding: 3px 9px;
+  font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .jump-pip {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #2c3554;
   border: 2px solid #090b12;
@@ -171,26 +290,26 @@ html, body {
   background: rgba(11, 14, 24, 0.84);
   border: 3px solid #090b12;
   border-radius: 10px;
-  padding: 4px 16px;
+  padding: 4px 14px;
   box-shadow: 0 4px 0 #090b12;
   transform: skewX(-8deg);
 }
 
 .score-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.12em;
-  color: var(--muted);
+  color: var(--gold);
   transform: skewX(8deg);
 }
 
 .score-value {
-  font-size: 26px;
+  font-size: 25px;
   font-weight: 900;
   color: #ffffff;
   text-shadow: 0 2px 0 #090b12, 0 0 12px rgba(0, 240, 255, 0.45);
   transform: skewX(8deg);
-  min-width: 36px;
+  min-width: 34px;
   text-align: right;
 }
 
@@ -199,7 +318,7 @@ html, body {
   border: 2.5px solid #090b12;
   border-radius: 999px;
   padding: 2px 12px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #fff;
@@ -210,43 +329,43 @@ html, body {
 }
 
 @keyframes comboPop {
-  0% { transform: skewX(-8deg) scale(1.32); }
-  100% { transform: skewX(-8deg) scale(1); }
+  0% { transform: translateX(0) skewX(-8deg) scale(1.28); }
+  100% { transform: translateX(0) skewX(-8deg) scale(1); }
 }
 
 .best-plate {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   background: rgba(11, 14, 24, 0.78);
   border: 2.5px solid #090b12;
   border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12px;
+  padding: 4px 9px;
+  font-size: 11px;
   font-weight: 800;
   box-shadow: 0 3px 0 #090b12;
 }
 
 .best-label {
   color: var(--gold);
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.1em;
 }
 
 .best-value {
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .icon-btn {
   pointer-events: auto;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   border: 2.5px solid #090b12;
   background: rgba(24, 30, 52, 0.92);
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 3px 0 #090b12;
@@ -256,19 +375,9 @@ html, body {
   transition: transform 0.08s ease, background 0.12s;
 }
 
-.icon-btn:hover {
-  background: #2b3760;
-}
-
-.icon-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #090b12;
-}
-
-.icon-btn.muted {
-  opacity: 0.5;
-  color: #8892b0;
-}
+.icon-btn:hover { background: #2b3760; }
+.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #090b12; }
+.icon-btn.muted { opacity: 0.5; color: #8892b0; }
 
 /* Controls strip */
 .controls-strip {
@@ -276,7 +385,7 @@ html, body {
   bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(10, 12, 22, 0.72);
+  background: rgba(10, 12, 22, 0.74);
   border: 2px solid #090b12;
   border-radius: 999px;
   padding: 4px 14px;
@@ -291,8 +400,11 @@ html, body {
   z-index: 9;
 }
 
-.controls-strip .sep {
-  color: #556185;
+.controls-strip strong { color: var(--gold); }
+.controls-strip .sep { color: #556185; }
+
+@media (hover: none) and (pointer: coarse) {
+  .controls-strip { display: none !important; }
 }
 
 kbd {
@@ -308,68 +420,19 @@ kbd {
   color: #ffffff;
 }
 
-/* Touch buttons */
-.touch-controls {
-  position: absolute;
-  inset: auto 16px 36px 16px;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 12;
-}
-
-.touch-btn {
-  pointer-events: auto;
-  width: 96px;
-  height: 76px;
-  border-radius: 16px;
-  border: 3px solid #090b12;
-  font-weight: 900;
-  font-size: 16px;
-  color: #fff;
-  cursor: pointer;
-  box-shadow: 0 5px 0 #090b12;
-  opacity: 0.78;
-  transition: transform 0.06s;
-}
-
-.touch-btn small {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  opacity: 0.9;
-}
-
-.touch-jump {
-  background: linear-gradient(180deg, #2758a8, #19366c);
-}
-
-.touch-slash {
-  background: linear-gradient(180deg, #ff3b5c, #b9163a);
-}
-
-.touch-btn:active {
-  transform: translateY(3px);
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .touch-controls {
-    display: none;
-  }
-}
-
 /* Overlays & Classic Flash Cards */
 .overlay {
   position: absolute;
   inset: 0;
-  background: rgba(8, 10, 19, 0.62);
-  backdrop-filter: blur(3px);
+  background: rgba(8, 10, 19, 0.7);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 20;
-  padding: 18px;
+  padding: 12px;
+  overflow-y: auto;
+  touch-action: pan-y;
 }
 
 .flash-card {
@@ -381,29 +444,76 @@ kbd {
     0 10px 0 #090b12,
     0 24px 50px rgba(0, 0, 0, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  padding: 24px 28px 20px;
+  padding: 18px 24px 16px;
   text-align: center;
-  max-width: 680px;
+  max-width: 710px;
   width: 100%;
+  max-height: 96%;
+  overflow-y: auto;
 }
 
 .small-card {
   max-width: 440px;
-  padding: 26px 28px 24px;
+  padding: 22px 24px 20px;
+}
+
+.hub-card {
+  max-width: 740px;
+  text-align: left;
+  padding: 16px 20px 18px;
+}
+
+.title-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.handle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(9, 11, 20, 0.85);
+  border: 2.5px solid #090b12;
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+
+.handle-tag {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.handle-chip input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  width: 118px;
+  text-transform: uppercase;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .flash-ribbon {
   display: inline-block;
   background: linear-gradient(90deg, #00d2ff, #3a7bd5);
   color: #090b12;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.16em;
-  padding: 4px 14px;
+  letter-spacing: 0.14em;
+  padding: 3px 12px;
   border: 2.5px solid #090b12;
   border-radius: 6px;
   transform: skewX(-10deg);
-  margin-bottom: 10px;
   box-shadow: 0 3px 0 #090b12;
 }
 
@@ -411,22 +521,20 @@ kbd {
   background: linear-gradient(90deg, #ff4b6e, #ff8f3f);
   color: #fff;
   text-shadow: 0 1px 0 #090b12;
+  margin-bottom: 8px;
 }
 
 .game-title {
-  font-size: clamp(34px, 5vw, 52px);
+  font-size: clamp(32px, 5vw, 48px);
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: 0.04em;
   font-style: italic;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   text-shadow: 0 5px 0 #090b12;
 }
 
-.title-top {
-  color: #ffffff;
-}
-
+.title-top { color: #ffffff; }
 .title-accent {
   color: var(--accent);
   text-shadow: 0 5px 0 #090b12, 0 0 22px rgba(0, 240, 255, 0.7);
@@ -434,18 +542,41 @@ kbd {
 }
 
 .subtitle {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #b7c4e3;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
+}
+
+.active-league-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(90deg, rgba(255, 225, 77, 0.2), rgba(0, 240, 255, 0.15));
+  border: 2px solid var(--gold);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+.pill-clear {
+  background: none;
+  border: none;
+  color: #fff;
+  font-weight: 900;
+  cursor: pointer;
+  font-size: 12px;
 }
 
 .modal-title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.05em;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   text-shadow: 0 3px 0 #090b12;
 }
 
@@ -453,33 +584,30 @@ kbd {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .picker-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .picker-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
 
-.blade-swatches {
-  display: flex;
-  gap: 8px;
-}
+.blade-swatches { display: flex; gap: 7px; }
 
 .swatch {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 3px solid #090b12;
   background: radial-gradient(circle at 35% 35%, #ffffff 0%, var(--c) 45%, var(--g) 100%);
@@ -488,69 +616,59 @@ kbd {
   transition: transform 0.12s, box-shadow 0.12s;
 }
 
-.swatch:hover {
-  transform: scale(1.12);
-}
-
+.swatch:hover { transform: scale(1.12); }
 .swatch.active {
   transform: scale(1.18);
   box-shadow: 0 0 0 2px #fff, 0 0 14px var(--c), 0 3px 0 #090b12;
 }
 
-.mode-pills {
-  display: flex;
-  gap: 6px;
-}
+.mode-pills { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
 
 .mode-pill {
-  padding: 5px 12px;
+  padding: 5px 10px;
   border-radius: 8px;
   border: 2.5px solid #090b12;
   background: #1b223d;
   color: #b8c6e8;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   cursor: pointer;
   box-shadow: 0 3px 0 #090b12;
-  transition: background 0.12s, color 0.12s, transform 0.08s;
 }
 
-.mode-pill:hover {
-  background: #273259;
-  color: #fff;
-}
-
-.mode-pill.active {
-  background: var(--gold);
-  color: #090b12;
-}
+.mode-pill:hover { background: #273259; color: #fff; }
+.mode-pill.active { background: var(--gold); color: #090b12; }
 
 .rules-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 620px) {
+  .rules-grid { grid-template-columns: 1fr; }
 }
 
 .rule-item {
   background: rgba(11, 14, 25, 0.78);
   border: 2.5px solid #090b12;
   border-radius: 10px;
-  padding: 10px 10px 9px;
+  padding: 8px 10px;
   text-align: left;
 }
 
 .rule-key {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   color: var(--gold);
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .rule-desc {
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.32;
   color: #d6e0f8;
 }
 
@@ -564,10 +682,10 @@ kbd {
 .btn-primary, .btn-secondary, .btn-ghost {
   border: 3px solid #090b12;
   border-radius: 10px;
-  padding: 10px 26px;
-  font-size: 15px;
+  padding: 9px 22px;
+  font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   cursor: pointer;
   box-shadow: 0 5px 0 #090b12;
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s;
@@ -577,10 +695,6 @@ kbd {
   background: linear-gradient(180deg, #ffe55c 0%, #ff9d1c 100%);
   color: #0b0e18;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-
-.btn-primary:hover {
-  filter: brightness(1.08);
 }
 
 .btn-secondary {
@@ -593,24 +707,23 @@ kbd {
   color: #e4ecff;
 }
 
+.btn-primary:hover, .btn-secondary:hover, .btn-ghost:hover { filter: brightness(1.07); }
 .btn-primary:active, .btn-secondary:active, .btn-ghost:active {
   transform: translateY(3px);
   box-shadow: 0 2px 0 #090b12;
 }
 
 .title-footer {
-  margin-top: 14px;
-  font-size: 12px;
+  margin-top: 10px;
+  font-size: 11.5px;
   color: var(--muted);
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.title-footer strong {
-  color: #fff;
-}
+.title-footer strong { color: #fff; }
 
 .toggle-row {
   display: inline-flex;
@@ -619,58 +732,340 @@ kbd {
   font-size: 13px;
   font-weight: 700;
   color: #d5e0fa;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   cursor: pointer;
 }
 
-.toggle-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
-}
+.toggle-row input { width: 16px; height: 16px; accent-color: var(--accent); }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .stat-box {
   background: rgba(11, 14, 25, 0.82);
   border: 2.5px solid #090b12;
   border-radius: 10px;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
-.stat-label {
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-
-.stat-val {
-  font-size: 24px;
-  font-weight: 900;
-  color: #fff;
-}
-
-.stat-val.highlight {
-  color: var(--gold);
-}
+.stat-label { font-size: 9.5px; font-weight: 900; letter-spacing: 0.12em; color: var(--muted); }
+.stat-val { font-size: 22px; font-weight: 900; color: #fff; }
+.stat-val.highlight { color: var(--gold); }
 
 .new-record {
-  margin-bottom: 14px;
-  font-size: 13px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
   font-weight: 900;
   letter-spacing: 0.12em;
   color: var(--gold);
   text-shadow: 0 2px 0 #090b12, 0 0 12px rgba(255, 225, 77, 0.7);
 }
+
+.sync-status {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8fd3ff;
+  margin-bottom: 12px;
+}
+
+/* ============================================================================
+ * COMPETITIVE HUB (Nearby Top 10, Global, Daily, Leagues)
+ * ============================================================================ */
+.hub-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.hub-title {
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  margin-top: 4px;
+  letter-spacing: 0.04em;
+}
+
+.hub-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.hub-tab {
+  flex: 1;
+  min-width: 110px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 2.5px solid #090b12;
+  background: #1b223d;
+  color: #b7c4e3;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #090b12;
+}
+
+.hub-tab.active {
+  background: var(--accent);
+  color: #08111e;
+}
+
+.hub-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.mini-pills { display: flex; gap: 5px; }
+
+.mini-pill, .mini-action {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 2px solid #090b12;
+  background: #18203a;
+  color: #b8c6e8;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+}
+
+.mini-pill.active { background: var(--gold); color: #090b12; }
+.mini-action { background: #1c3252; color: #8cecff; }
+.mini-action:hover { filter: brightness(1.15); }
+
+.hub-status {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9cb2e0;
+  margin-bottom: 8px;
+}
+
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 225px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 36px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  background: rgba(11, 14, 26, 0.85);
+  border: 2px solid #090b12;
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+}
+
+.board-row.is-me {
+  border-color: var(--accent);
+  background: rgba(0, 240, 255, 0.11);
+}
+
+.board-rank {
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.board-row.rank-1 .board-rank { color: #ffe14d; font-size: 16px; }
+.board-row.rank-2 .board-rank { color: #d8e4ff; }
+.board-row.rank-3 .board-rank { color: #ff9d5c; }
+
+.board-player {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.blade-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #090b12;
+  flex-shrink: 0;
+}
+
+.board-name {
+  font-weight: 900;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.board-meta {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #93c5fd;
+  white-space: nowrap;
+}
+
+.board-score {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--gold);
+  min-width: 48px;
+  text-align: right;
+}
+
+.privacy-note {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: #7c8cb5;
+}
+
+/* Leagues UI */
+.league-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 620px) {
+  .league-actions { grid-template-columns: 1fr; }
+}
+
+.league-box {
+  background: rgba(10, 13, 24, 0.85);
+  border: 2px solid #090b12;
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.league-box-title {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+
+.inline-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.inline-form input, .inline-form select {
+  background: #171e36;
+  border: 2px solid #090b12;
+  border-radius: 7px;
+  color: #fff;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 0;
+  flex: 1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.inline-form select { flex: 0 0 auto; }
+
+.btn-mini {
+  border: 2px solid #090b12;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #090b12;
+  white-space: nowrap;
+}
+
+.btn-mini.primary { background: var(--gold); color: #090b12; }
+.btn-mini.secondary { background: var(--accent); color: #090b12; }
+.btn-mini:active { transform: translateY(1px); }
+
+.mini-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: #b7c4e3;
+  cursor: pointer;
+}
+
+.league-msg {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--green);
+  min-height: 15px;
+}
+
+.league-msg.error { color: #ff6b86; }
+
+.my-leagues-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.league-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 2px solid #090b12;
+  background: #1c2442;
+  color: #d2ddfb;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.league-chip.active {
+  background: linear-gradient(90deg, #ffe14d, #ff9d1c);
+  color: #090b12;
+}
+
+.league-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(0, 240, 255, 0.08);
+  border: 2px solid rgba(0, 240, 255, 0.35);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.league-detail-name { font-size: 14px; font-weight: 900; color: #fff; }
+.league-detail-meta { font-size: 11px; font-weight: 700; color: #9fc5f8; }
+.league-share-btns { display: flex; gap: 6px; }
 
   </style>
 </head>
@@ -678,6 +1073,19 @@ kbd {
   <div class="cabinet-wrap">
     <div class="stage-frame" id="stageFrame">
       <canvas id="gameCanvas" width="960" height="540" aria-label="Ronin 360 Laser Blade Game"></canvas>
+
+      <!-- Full Split-Screen Multi-Touch Zones (Mobile & Tablet) -->
+      <div class="split-touch hidden" id="splitTouch">
+        <div class="touch-zone zone-left" id="touchZoneLeft">
+          <div class="zone-hint">HOLD LEFT<br><span>JUMP / 2× AIR</span></div>
+        </div>
+        <div class="touch-zone zone-right" id="touchZoneRight">
+          <div class="zone-hint">TAP RIGHT<br><span>360° SLASH</span></div>
+        </div>
+      </div>
+
+      <!-- Mid-run Rival Passed Banner -->
+      <div class="rival-toast hidden" id="rivalToast">▲ PASSED RIVAL</div>
 
       <!-- Top HUD (visible during gameplay) -->
       <div class="hud hidden" id="hud">
@@ -692,7 +1100,7 @@ kbd {
 
         <div class="hud-center">
           <div class="score-plate">
-            <span class="score-label">SCORE</span>
+            <span class="score-label" id="hudModeBadge">ARCADE</span>
             <span class="score-value" id="scoreValue">0</span>
           </div>
           <div class="combo-badge hidden" id="comboBadge">
@@ -705,36 +1113,43 @@ kbd {
             <span class="best-label">BEST</span>
             <span class="best-value" id="bestValue">0</span>
           </div>
+          <button class="icon-btn" id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button>
           <button class="icon-btn" id="btnMusic" title="Toggle Music (M)" aria-label="Toggle Music">♪</button>
           <button class="icon-btn" id="btnSound" title="Toggle SFX" aria-label="Toggle Sound">🔊</button>
           <button class="icon-btn" id="btnPause" title="Pause (P)" aria-label="Pause">❚❚</button>
         </div>
       </div>
 
-      <!-- Bottom Quick Controls Bar -->
+      <!-- Bottom Quick Controls Bar (Desktop) -->
       <div class="controls-strip hidden" id="controlsStrip">
-        <span><kbd>SPACE</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Hold Jump &amp; Double Jump</span>
+        <span><kbd>SPACE</kbd> / <kbd>↑</kbd> Hold Jump &amp; Double Jump</span>
         <span class="sep">•</span>
-        <span><kbd>J</kbd> / <kbd>X</kbd> / <kbd>SHIFT</kbd> / <kbd>Right-Click</kbd> 360° Laser Slash</span>
+        <span><kbd>J</kbd> / <kbd>X</kbd> / <kbd>SHIFT</kbd> / <kbd>Right-Click</kbd> 360° Slash</span>
         <span class="sep">•</span>
-        <span><kbd>D</kbd> Arc Guide</span>
-      </div>
-
-      <!-- Touch Controls for mobile/mouse play -->
-      <div class="touch-controls hidden" id="touchControls">
-        <button class="touch-btn touch-jump" id="touchJump">JUMP<br><small>HOLD / 2× AIR</small></button>
-        <button class="touch-btn touch-slash" id="touchSlash">360°<br><small>SLASH</small></button>
+        <span>Sweet-Spot = <strong>2× PERFECT!</strong></span>
       </div>
 
       <!-- TITLE OVERLAY -->
       <div class="overlay" id="titleOverlay">
         <div class="flash-card title-card">
-          <div class="flash-ribbon">CLASSIC FLASH ARCADE</div>
+          <div class="title-top-bar">
+            <div class="flash-ribbon">FLASH ARCADE • V2 COMPETITIVE</div>
+            <div class="handle-chip">
+              <span class="handle-tag">RONIN</span>
+              <input type="text" id="inputHandle" maxlength="16" placeholder="YOUR NAME" aria-label="Ronin Handle" />
+            </div>
+          </div>
+
           <h1 class="game-title">
             <span class="title-top">RONIN</span>
             <span class="title-accent">360°</span>
           </h1>
-          <p class="subtitle">Variable-Height Leap • Double Jump • 360° Plasma Katana</p>
+          <p class="subtitle">Variable-Height Leap • Double Jump • 360° Plasma Katana • Nearby Top 10 &amp; Leagues</p>
+
+          <div class="active-league-pill hidden" id="activeLeaguePill">
+            <span id="activeLeagueText">LEAGUE: —</span>
+            <button class="pill-clear" id="btnClearLeague" title="Leave active league view">✕</button>
+          </div>
 
           <div class="picker-row">
             <div class="picker-group">
@@ -753,6 +1168,7 @@ kbd {
               <div class="mode-pills" id="modePills">
                 <button class="mode-pill" data-mode="zen">ZEN</button>
                 <button class="mode-pill active" data-mode="arcade">ARCADE</button>
+                <button class="mode-pill" data-mode="daily">DAILY ★</button>
                 <button class="mode-pill" data-mode="master">MASTER</button>
               </div>
             </div>
@@ -760,28 +1176,115 @@ kbd {
 
           <div class="rules-grid">
             <div class="rule-item">
-              <div class="rule-key">HOLD <kbd>SPACE</kbd> / <kbd>↑</kbd></div>
-              <div class="rule-desc">Tap for low hop, hold for high leap. Press again mid-air to <strong>Double Jump</strong>.</div>
+              <div class="rule-key">JUMP &amp; 2× AIR</div>
+              <div class="rule-desc">Hold <kbd>SPACE</kbd> or <strong>Left Half</strong> of screen. Press again mid-air to <strong>Double Jump</strong>.</div>
             </div>
             <div class="rule-item">
-              <div class="rule-key"><kbd>J</kbd> / <kbd>X</kbd> / <kbd>SHIFT</kbd></div>
-              <div class="rule-desc">Unleash a <strong>360° Laser Slash</strong>. Slice every incoming target before it breaches!</div>
+              <div class="rule-key">360° PERFECT SLASH</div>
+              <div class="rule-desc"><kbd>J</kbd>/<kbd>X</kbd>/<kbd>SHIFT</kbd> or <strong>Right Half</strong>. Inner sweet-spot = <strong>2× CRIT</strong>! Whiffing resets combo.</div>
             </div>
             <div class="rule-item">
-              <div class="rule-key">WATCH OUT</div>
-              <div class="rule-desc">Don't let targets pass unsliced or hit you. Dodge red <strong>EMP Mines</strong>!</div>
+              <div class="rule-key">COMPETE</div>
+              <div class="rule-desc">Climb the <strong>10 Closest Players</strong> board, battle in <strong>Daily Dojo</strong>, or start a <strong>League</strong>!</div>
             </div>
           </div>
 
           <div class="cta-row">
             <button class="btn-primary" id="btnStart">PLAY NOW</button>
+            <button class="btn-secondary" id="btnOpenHub">🏆 BOARDS &amp; LEAGUES</button>
           </div>
           <div class="title-footer">
             <span>High Score: <strong id="titleBest">0</strong></span>
             <span>•</span>
             <span>Best Combo: <strong id="titleBestCombo">0</strong></span>
             <span>•</span>
-            <span>Left-Click = Jump, Right-Click = Slash</span>
+            <span id="dailySeedLabel">Daily Seed: Today</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPETITIVE HUB OVERLAY (Nearby Top 10, Global, Daily, Leagues) -->
+      <div class="overlay hidden" id="hubOverlay">
+        <div class="flash-card hub-card">
+          <div class="hub-header">
+            <div>
+              <div class="flash-ribbon">LIVE ONLINE RANKINGS</div>
+              <h2 class="hub-title">DOJO LEADERBOARDS &amp; LEAGUES</h2>
+            </div>
+            <button class="icon-btn" id="btnCloseHub" aria-label="Close">✕</button>
+          </div>
+
+          <div class="hub-tabs" id="hubTabs">
+            <button class="hub-tab active" data-tab="nearby">📍 NEARBY TOP 10</button>
+            <button class="hub-tab" data-tab="leagues">⚔ LEAGUES</button>
+            <button class="hub-tab" data-tab="daily">📅 DAILY DOJO</button>
+            <button class="hub-tab" data-tab="global">🌍 GLOBAL</button>
+          </div>
+
+          <!-- Mode sub-filter for Nearby & Global -->
+          <div class="hub-subbar" id="hubModeFilterRow">
+            <div class="mini-pills" id="hubModeFilter">
+              <button class="mini-pill active" data-board-mode="arcade">ARCADE</button>
+              <button class="mini-pill" data-board-mode="daily">DAILY</button>
+              <button class="mini-pill" data-board-mode="master">MASTER</button>
+            </div>
+            <button class="mini-action hidden" id="btnRefreshGps">📍 Update Local GPS (~2.5km)</button>
+          </div>
+
+          <!-- NEARBY / DAILY / GLOBAL TABLE PANEL -->
+          <div class="hub-panel" id="panelLeaderboard">
+            <div class="hub-status" id="boardStatus">Loading live scores...</div>
+            <div class="board-list" id="boardList"></div>
+            <div class="privacy-note" id="nearbyPrivacyNote">
+              Privacy-first: coordinates are snapped to a ~2.5 km grid before saving — exact GPS is never stored.
+            </div>
+          </div>
+
+          <!-- LEAGUES PANEL -->
+          <div class="hub-panel hidden" id="panelLeagues">
+            <div class="league-actions">
+              <div class="league-box">
+                <div class="league-box-title">CREATE A LEAGUE</div>
+                <div class="inline-form">
+                  <input type="text" id="inputLeagueName" maxlength="28" placeholder="e.g. Office Ronins" />
+                  <select id="selectLeagueMode" aria-label="League Mode">
+                    <option value="arcade">Arcade</option>
+                    <option value="daily">Daily</option>
+                    <option value="master">Master</option>
+                  </select>
+                  <button class="btn-mini primary" id="btnCreateLeague">CREATE</button>
+                </div>
+                <label class="mini-check">
+                  <input type="checkbox" id="chkLeagueWeekly" checked />
+                  <span>Weekly Champion reset (every Monday UTC)</span>
+                </label>
+              </div>
+
+              <div class="league-box">
+                <div class="league-box-title">JOIN BY CODE</div>
+                <div class="inline-form">
+                  <input type="text" id="inputLeagueCode" maxlength="6" placeholder="6-CHAR CODE" style="text-transform:uppercase;" />
+                  <button class="btn-mini secondary" id="btnJoinLeague">JOIN</button>
+                </div>
+                <div class="league-msg" id="leagueMsg"></div>
+              </div>
+            </div>
+
+            <div class="my-leagues-bar" id="myLeaguesBar"></div>
+
+            <div class="league-detail hidden" id="leagueDetail">
+              <div class="league-banner">
+                <div>
+                  <div class="league-detail-name" id="leagueDetailName">—</div>
+                  <div class="league-detail-meta" id="leagueDetailMeta">—</div>
+                </div>
+                <div class="league-share-btns">
+                  <button class="btn-mini secondary" id="btnCopyLeagueLink">📋 COPY INVITE</button>
+                  <button class="btn-mini primary" id="btnPlayLeague">▶ PLAY</button>
+                </div>
+              </div>
+              <div class="board-list" id="leagueBoardList"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -819,8 +1322,8 @@ kbd {
               <span class="stat-val highlight" id="goBest">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">SLICED</span>
-              <span class="stat-val" id="goSliced">0</span>
+              <span class="stat-label">SLICED / PERFECT</span>
+              <span class="stat-val" id="goSliced">0 / 0</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">MAX COMBO</span>
@@ -828,10 +1331,12 @@ kbd {
             </div>
           </div>
 
-          <div class="new-record hidden" id="newRecordBanner">★ NEW HIGH SCORE! ★</div>
+          <div class="new-record hidden" id="newRecordBanner">★ NEW PERSONAL BEST! ★</div>
+          <div class="sync-status" id="goSyncStatus">Syncing score to Dojo Cloud...</div>
 
           <div class="cta-row">
             <button class="btn-primary" id="btnRetry">SLASH AGAIN <small>(R)</small></button>
+            <button class="btn-secondary" id="btnOverBoards">🏆 RANKINGS</button>
             <button class="btn-ghost" id="btnMenuOver">TITLE</button>
           </div>
         </div>
@@ -841,7 +1346,7 @@ kbd {
 
   <script>
 /* ============================================================================
- * RONIN 360 — Shared Physics Constants & Reachability-Verified Spawner
+ * RONIN 360 — Shared Physics Constants, Seeded PRNG & Reachability Spawner
  * Works in both Browser (window.RoninReachability) and Node.js (module.exports)
  * ============================================================================ */
 (function (root) {
@@ -850,39 +1355,38 @@ kbd {
   const PHYSICS = {
     WIDTH: 960,
     HEIGHT: 540,
-    GROUND_Y: 456,          // Floor surface where player's feet stand
+    GROUND_Y: 456,            // Floor surface where player's feet stand
     CEIL_Y: 46,
     PLAYER_X: 210,
     PLAYER_CENTER_OFFSET: 26, // Center of player relative to feet (y - 26)
     PLAYER_HIT_RADIUS: 18,
 
     // Variable-height jump + double jump physics
-    GRAVITY: 2150,          // Normal fall & post-hold gravity (px/s^2)
-    HOLD_GRAVITY: 640,      // Reduced gravity while holding Jump during ascent
-    RELEASE_GRAVITY: 2950,  // Extra snap when Jump is released early while rising
-    JUMP_VEL: -590,         // Ground jump initial velocity (px/s)
-    MAX_JUMP_HOLD: 0.21,    // Max seconds Jump hold extends ground jump
-    DOUBLE_JUMP_VEL: -575,  // Mid-air double jump velocity (px/s)
-    MAX_DJ_HOLD: 0.17,      // Max seconds Jump hold extends double jump
-    COYOTE_TIME: 0.08,      // Grace window after stepping off / landing
-    JUMP_BUFFER: 0.11,      // Early jump press buffer before touching ground
+    GRAVITY: 2150,            // Normal fall & post-hold gravity (px/s^2)
+    HOLD_GRAVITY: 640,        // Reduced gravity while holding Jump during ascent
+    RELEASE_GRAVITY: 2950,    // Extra snap when Jump is released early while rising
+    JUMP_VEL: -590,           // Ground jump initial velocity (px/s)
+    MAX_JUMP_HOLD: 0.21,      // Max seconds Jump hold extends ground jump
+    DOUBLE_JUMP_VEL: -575,    // Mid-air double jump velocity (px/s)
+    MAX_DJ_HOLD: 0.17,        // Max seconds Jump hold extends double jump
+    COYOTE_TIME: 0.08,        // Grace window after stepping off / landing
+    JUMP_BUFFER: 0.11,        // Early jump press buffer before touching ground
 
-    // 360-degree Laser Slash
-    SLASH_RADIUS: 92,       // Generous 360° plasma reach from player center
-    SLASH_ACTIVE: 0.17,     // Seconds the 360° blade hitbox stays active
-    SLASH_COOLDOWN: 0.28,   // Total cycle time before next slash (active + recovery)
-    SLASH_HIT_REFRESH: 0.09,// Remaining cooldown cap after slicing a target (snappy combos)
-    SLASH_AIR_STALL_VY: 85, // Slight vertical hang on mid-air slash for crisp Fruit-Ninja feel
+    // 360-degree Laser Slash & Competitive Timing Windows
+    SLASH_RADIUS: 92,         // Generous 360° plasma reach from player center
+    PERFECT_RADIUS: 54,       // Inner sweet-spot radius for 2x PERFECT SLASH!
+    SLASH_ACTIVE: 0.17,       // Seconds the 360° blade hitbox stays active
+    SLASH_COOLDOWN: 0.28,     // Total cycle time before next slash (active + recovery)
+    SLASH_HIT_REFRESH: 0.09,  // Remaining cooldown cap after slicing a target
+    SLASH_WHIFF_PENALTY: 0.09,// Extra recovery if you slash empty air (stops spamming)
+    SLASH_AIR_STALL_VY: 85,   // Slight vertical hang on mid-air slash
   };
 
-  // Precomputed vertical reference points (all in canvas Y, smaller Y = higher up)
   const GROUND_CENTER_Y = PHYSICS.GROUND_Y - PHYSICS.PLAYER_CENTER_OFFSET; // 430
 
-  // Compute exact apex gain for a full single jump and full double jump
   function computeJumpGain(v0, maxHold, holdG, normalG) {
-    // Phase 1: holding jump for maxHold seconds
-    const dy1 = -v0 * maxHold - 0.5 * holdG * maxHold * maxHold; // positive height gained
-    const v1 = v0 + holdG * maxHold; // still negative (upward)
+    const dy1 = -v0 * maxHold - 0.5 * holdG * maxHold * maxHold;
+    const v1 = v0 + holdG * maxHold;
     const t2 = v1 < 0 ? (-v1) / normalG : 0;
     const dy2 = v1 < 0 ? (v1 * v1) / (2 * normalG) : 0;
     return {
@@ -905,38 +1409,56 @@ kbd {
     PHYSICS.GRAVITY
   );
 
-  // Max player center altitude (lowest Y)
-  const SINGLE_APEX_CENTER_Y = GROUND_CENTER_Y - SINGLE_JUMP_STATS.height; // ~274
-  const DOUBLE_APEX_CENTER_Y = SINGLE_APEX_CENTER_Y - DOUBLE_JUMP_STATS.height; // ~142
+  const SINGLE_APEX_CENTER_Y = GROUND_CENTER_Y - SINGLE_JUMP_STATS.height;
+  const DOUBLE_APEX_CENTER_Y = SINGLE_APEX_CENTER_Y - DOUBLE_JUMP_STATS.height;
 
-  // Safe obstacle Y band (with comfortable margin inside blade reach so NO frame-perfect timing is needed)
-  // From ground (center 430), slash radius 92 easily reaches down to 456 and up to 350.
-  // From double jump apex (center ~142), slash radius 92 easily reaches up to 50;
-  // we cap highest target at Y = 112 so even an imperfect double jump easily slices it!
   const SAFE_BOUNDS = {
     GROUND_CENTER_Y,
     SINGLE_APEX_CENTER_Y,
     DOUBLE_APEX_CENTER_Y,
     MIN_TARGET_Y: 112,
     MAX_TARGET_Y: 422,
-    GROUND_SLASH_TOP_Y: GROUND_CENTER_Y - (PHYSICS.SLASH_RADIUS - 22), // 360: hittable standing on ground
-    SINGLE_SLASH_TOP_Y: SINGLE_APEX_CENTER_Y - (PHYSICS.SLASH_RADIUS - 30), // ~212: comfy single jump
-    DOUBLE_SLASH_TOP_Y: DOUBLE_APEX_CENTER_Y - (PHYSICS.SLASH_RADIUS - 34), // ~84 -> clamped to 112
+    GROUND_SLASH_TOP_Y: GROUND_CENTER_Y - (PHYSICS.SLASH_RADIUS - 22),
+    SINGLE_SLASH_TOP_Y: SINGLE_APEX_CENTER_Y - (PHYSICS.SLASH_RADIUS - 30),
+    DOUBLE_SLASH_TOP_Y: DOUBLE_APEX_CENTER_Y - (PHYSICS.SLASH_RADIUS - 34),
   };
 
-  /**
-   * Returns how many jumps (0 = standing, 1 = single jump, 2 = double jump)
-   * are comfortably needed to slice a target at canvas coordinate targetY.
-   */
+  // Deterministic string -> seeded Mulberry32 PRNG (for Daily Dojo & League Seed runs!)
+  function hashSeedString(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || 'ronin360');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function createSeededRng(seedStr) {
+    let a = hashSeedString(seedStr);
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getTodaySeedKey() {
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(now.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   function requiredJumpsForY(targetY) {
     if (targetY >= SAFE_BOUNDS.GROUND_SLASH_TOP_Y) return 0;
     if (targetY >= SAFE_BOUNDS.SINGLE_SLASH_TOP_Y) return 1;
     return 2;
   }
 
-  /**
-   * Conservative time (seconds) to rise from ground to comfortably slice targetY.
-   */
   function ascendTimeToY(targetY) {
     const jumps = requiredJumpsForY(targetY);
     if (jumps === 0) return 0;
@@ -944,12 +1466,9 @@ kbd {
     const neededGain = Math.max(0, GROUND_CENTER_Y - neededCenterY);
 
     if (jumps === 1) {
-      // Conservative estimate: proportion of single-jump time to peak
       const ratio = Math.min(1, neededGain / Math.max(1, SINGLE_JUMP_STATS.height));
-      // Solve roughly via sqrt ease-out (rising is faster initially)
       return SINGLE_JUMP_STATS.timeToPeak * (1 - Math.sqrt(Math.max(0, 1 - ratio))) + 0.04;
     }
-    // Double jump: single jump near peak + part of double jump
     const remGain = Math.max(0, neededGain - SINGLE_JUMP_STATS.height * 0.92);
     const ratio2 = Math.min(1, remGain / Math.max(1, DOUBLE_JUMP_STATS.height));
     return (
@@ -959,22 +1478,14 @@ kbd {
     );
   }
 
-  /**
-   * Conservative time (seconds) to fall from slicing prevY back onto the ground.
-   */
   function fallTimeFromY(prevY) {
     const jumps = requiredJumpsForY(prevY);
     if (jumps === 0) return 0;
-    // Player center when slicing prevY could be up to prevY (if slashing slightly low)
     const estCenterY = Math.max(DOUBLE_APEX_CENTER_Y, Math.min(GROUND_CENTER_Y, prevY + 25));
     const dropDist = Math.max(0, GROUND_CENTER_Y - estCenterY);
     return Math.sqrt((2 * dropDist) / PHYSICS.GRAVITY) + 0.05;
   }
 
-  /**
-   * Computes guaranteed safe minimum time separation (seconds) between two
-   * sequential sliceable targets when returning to ground in between.
-   */
   function minGroundResetInterval(prevY, nextY, humanMargin) {
     const margin = humanMargin !== undefined ? humanMargin : 0.22;
     const fallT = fallTimeFromY(prevY);
@@ -983,7 +1494,6 @@ kbd {
     return Math.max(slashFloor, fallT + riseT + margin);
   }
 
-  // Target visual/gameplay archetypes
   const TARGET_TYPES = [
     { id: 'bamboo',   label: 'BAMBOO DRONE',  radius: 23, points: 1, color: '#45e67a', rim: '#1a7a3c', core: '#caffd8' },
     { id: 'lantern',  label: 'CYBER LANTERN', radius: 24, points: 1, color: '#ffae34', rim: '#b35300', core: '#fff2b2' },
@@ -991,7 +1501,6 @@ kbd {
     { id: 'shuriken', label: 'ARMORED CORE',  radius: 22, points: 2, color: '#78a2ff', rim: '#2f499c', core: '#e3ecff' },
   ];
 
-  // Mode configurations
   const MODES = {
     zen: {
       baseSpeed: 295,
@@ -1001,6 +1510,7 @@ kbd {
       bombsEnabled: false,
       humanMargin: 0.28,
       scoreMult: 1,
+      seeded: false,
     },
     arcade: {
       baseSpeed: 335,
@@ -1011,6 +1521,18 @@ kbd {
       bombUnlockScore: 8,
       humanMargin: 0.22,
       scoreMult: 1,
+      seeded: false,
+    },
+    daily: {
+      baseSpeed: 345,
+      maxSpeed: 605,
+      speedRampPerSec: 3.7,
+      lives: 3,
+      bombsEnabled: true,
+      bombUnlockScore: 6,
+      humanMargin: 0.21,
+      scoreMult: 1,
+      seeded: true,
     },
     master: {
       baseSpeed: 405,
@@ -1021,20 +1543,27 @@ kbd {
       bombUnlockScore: 4,
       humanMargin: 0.17,
       scoreMult: 2,
+      seeded: false,
     },
   };
 
-  /**
-   * Reachability-Verified Wave Spawner
-   * Guarantees every spawned sliceable target is 100% hittable under the game's
-   * jump + double-jump + 360-slash physics, and any EMP Mine leaves a wide,
-   * unobstructed corridor off the required trajectory.
-   */
   class ReachableSpawner {
-    constructor(modeName, rng) {
+    constructor(modeName, rngOrSeed) {
       this.modeName = MODES[modeName] ? modeName : 'arcade';
       this.cfg = MODES[this.modeName];
-      this.rng = rng || Math.random;
+      if (typeof rngOrSeed === 'function') {
+        this.rng = rngOrSeed;
+        this.seedKey = null;
+      } else if (typeof rngOrSeed === 'string' && rngOrSeed.length > 0) {
+        this.seedKey = rngOrSeed;
+        this.rng = createSeededRng(rngOrSeed);
+      } else if (this.cfg.seeded) {
+        this.seedKey = getTodaySeedKey();
+        this.rng = createSeededRng(`ronin360-daily-${this.seedKey}`);
+      } else {
+        this.seedKey = null;
+        this.rng = Math.random;
+      }
       this.reset();
     }
 
@@ -1042,8 +1571,7 @@ kbd {
       this.elapsed = 0;
       this.waveCount = 0;
       this.lastTargetY = GROUND_CENTER_Y - 20;
-      this.nextSpawnX = PHYSICS.WIDTH + 140; // world X distance cue
-      this.cooldownTimer = 0.55;             // seconds until next wave
+      this.cooldownTimer = 0.55;
       this.nextEntityId = 1;
     }
 
@@ -1056,10 +1584,10 @@ kbd {
 
     pickTargetType(allowHighValue) {
       const r = this.rng();
-      if (allowHighValue && r > 0.78) return TARGET_TYPES[2]; // melon
-      if (allowHighValue && r > 0.58) return TARGET_TYPES[3]; // shuriken
-      if (r > 0.45) return TARGET_TYPES[1];                   // lantern
-      return TARGET_TYPES[0];                                 // bamboo
+      if (allowHighValue && r > 0.78) return TARGET_TYPES[2];
+      if (allowHighValue && r > 0.58) return TARGET_TYPES[3];
+      if (r > 0.45) return TARGET_TYPES[1];
+      return TARGET_TYPES[0];
     }
 
     randRange(min, max) {
@@ -1070,17 +1598,12 @@ kbd {
       return Math.max(SAFE_BOUNDS.MIN_TARGET_Y, Math.min(SAFE_BOUNDS.MAX_TARGET_Y, y));
     }
 
-    /**
-     * Generates the next verified wave of entities (targets + optional safe EMP mine).
-     * Returns { entities: [...], nextDelay: seconds }
-     */
     generateWave(score) {
       const speed = this.getCurrentSpeed();
       const startX = PHYSICS.WIDTH + 70;
       const entities = [];
       this.waveCount++;
 
-      // Early waves stay friendly so players learn tap-jump, hold-jump, double-jump, and 360 slash
       let patternPool;
       if (this.waveCount <= 2) {
         patternPool = ['single_low', 'single_mid'];
@@ -1122,8 +1645,6 @@ kbd {
           rim: t.rim,
           core: t.core,
           groupTag: groupTag || null,
-          bobAmp: 0,       // Keep exact predictable height (or tiny visual wobble <= 4px)
-          bobPhase: this.rng() * Math.PI * 2,
           rot: this.rng() * Math.PI * 2,
           rotSpeed: (this.rng() > 0.5 ? 1 : -1) * this.randRange(1.2, 2.8),
           sliced: false,
@@ -1133,26 +1654,25 @@ kbd {
       };
 
       if (pattern === 'single_low') {
-        const y = this.randRange(372, 420); // Hittable standing or tiny tap
+        const y = this.randRange(372, 420);
         entities.push(makeTarget(startX, y));
         waveEndX = startX;
         waveEndY = y;
       } else if (pattern === 'single_mid') {
-        const y = this.randRange(245, 345); // Variable hold single jump
+        const y = this.randRange(245, 345);
         entities.push(makeTarget(startX, y));
         waveEndX = startX;
         waveEndY = y;
       } else if (pattern === 'single_high') {
-        const y = this.randRange(125, 205); // Double jump showcase!
+        const y = this.randRange(125, 205);
         entities.push(makeTarget(startX, y, TARGET_TYPES[2]));
         waveEndX = startX;
         waveEndY = y;
         usedHighJump = true;
       } else if (pattern === 'cluster_pair') {
-        // Two targets tightly grouped inside a SINGLE 360° slash circle!
         const cy = this.randRange(165, 395);
         const angle = this.randRange(-0.9, 0.9);
-        const sep = 34; // total distance 68px, comfortably inside SLASH_RADIUS*2 = 184px
+        const sep = 34;
         const groupId = `grp_${this.waveCount}`;
         const tType = this.pickTargetType(true);
         entities.push(makeTarget(startX, cy - Math.sin(angle) * sep, tType, groupId));
@@ -1161,7 +1681,6 @@ kbd {
         waveEndY = cy;
         usedHighJump = cy < SAFE_BOUNDS.SINGLE_SLASH_TOP_Y;
       } else if (pattern === 'cluster_triple') {
-        // Fruit-Ninja style triple ring: all 3 sliced in one glorious 360° spin!
         const cy = this.randRange(185, 365);
         const r = 34;
         const cx = startX + r;
@@ -1173,12 +1692,9 @@ kbd {
         waveEndY = cy;
         usedHighJump = cy < SAFE_BOUNDS.SINGLE_SLASH_TOP_Y;
       } else if (pattern === 'stair_up') {
-        // Ascending 2-step: Single Jump -> Double Jump in one fluid aerial combo!
-        // Step 1 at mid height (reached near top of single jump)
         const y1 = this.randRange(265, 310);
-        // Step 2 higher (reached ~0.40s later using the double jump!)
         const y2 = this.randRange(135, 185);
-        const dtCombo = 0.40; // > SLASH_COOLDOWN (0.28) and comfy double-jump climb time!
+        const dtCombo = 0.40;
         const x2 = startX + speed * dtCombo;
         entities.push(makeTarget(startX, y1, TARGET_TYPES[0]));
         entities.push(makeTarget(x2, y2, TARGET_TYPES[2]));
@@ -1186,19 +1702,17 @@ kbd {
         waveEndY = y2;
         usedHighJump = true;
       } else if (pattern === 'fall_combo') {
-        // Descending 2-step: Jump/Double-Jump to high target, then slice a low target as you fall!
         const y1 = this.randRange(145, 210);
-        const dtFall = 0.40; // > SLASH_COOLDOWN; natural fall in 0.40s is ~0.5*2150*0.16 = 172px
-        const y2 = this.clampY(y1 + 175); // Right along the natural descent path!
+        const dtFall = 0.40;
+        const y2 = this.clampY(y1 + 175);
         const x2 = startX + speed * dtFall;
         entities.push(makeTarget(startX, y1, TARGET_TYPES[3]));
         entities.push(makeTarget(x2, y2, TARGET_TYPES[1]));
         waveEndX = x2;
         waveEndY = y2;
       } else if (pattern === 'ground_rush') {
-        // Rhythm ground-level slash sequence (2 or 3 targets with safe slash recovery spacing)
         const count = this.rng() > 0.45 ? 3 : 2;
-        const stepDt = PHYSICS.SLASH_COOLDOWN + 0.16; // 0.44s between slashes
+        const stepDt = PHYSICS.SLASH_COOLDOWN + 0.16;
         let cx = startX;
         let lastY = 400;
         for (let i = 0; i < count; i++) {
@@ -1209,11 +1723,10 @@ kbd {
         waveEndX = cx;
         waveEndY = lastY;
       } else if (pattern === 'apex_arc') {
-        // Jump up -> Slice peak -> Slice low landing target (classic arcade flow!)
         const yLow1 = this.randRange(385, 418);
-        const dtUp = 0.46; // Ground slash -> Single jump up
+        const dtUp = 0.46;
         const yMid = this.randRange(245, 290);
-        const dtDown = 0.42; // Fall back toward ground
+        const dtDown = 0.42;
         const yLow2 = this.randRange(380, 418);
         const x2 = startX + speed * dtUp;
         const x3 = x2 + speed * dtDown;
@@ -1224,25 +1737,20 @@ kbd {
         waveEndY = yLow2;
       }
 
-      // Optional EMP Mine (red hazard bomb) — strictly placed AWAY from required slash zones
-      // Only on single-target waves so there is NEVER an ambiguous collision with a multi-slice arc
+      // Deterministic bomb unlock in Daily mode uses waveCount >= 5 so everyone sees identical mines!
+      const bombReady = this.cfg.seeded
+        ? this.waveCount >= 5
+        : score >= (this.cfg.bombUnlockScore || 8);
+
       const canSpawnBomb =
         this.cfg.bombsEnabled &&
-        score >= (this.cfg.bombUnlockScore || 8) &&
+        bombReady &&
         (pattern === 'single_low' || pattern === 'single_high') &&
         this.rng() < 0.34;
 
       if (canSpawnBomb) {
         const mainTarget = entities[0];
-        // Place mine vertically far from the target (> 200px away, safely outside SLASH_RADIUS + mine radius + margin)
-        let bombY;
-        if (mainTarget.y > 320) {
-          // Target is low -> put mine up high so staying low to slice is 100% safe
-          bombY = this.randRange(125, 195);
-        } else {
-          // Target is high -> put mine near ground at the same X (player is jumping high over it!)
-          bombY = 415;
-        }
+        let bombY = mainTarget.y > 320 ? this.randRange(125, 195) : 415;
         if (Math.abs(bombY - mainTarget.y) >= PHYSICS.SLASH_RADIUS + 95) {
           entities.push({
             id: this.nextEntityId++,
@@ -1262,12 +1770,9 @@ kbd {
         }
       }
 
-      // Compute guaranteed safe delay before the NEXT wave can arrive!
-      // Worst-case next wave could require a double-jump up to MIN_TARGET_Y (112)
       const waveSpanSec = (waveEndX - startX) / speed;
       const worstCaseNextY = SAFE_BOUNDS.MIN_TARGET_Y;
       const minGap = minGroundResetInterval(waveEndY, worstCaseNextY, this.cfg.humanMargin);
-      // Add slight rhythmic variety on top of the guaranteed safe floor
       const extraBreath = usedHighJump ? this.randRange(0.12, 0.28) : this.randRange(0.08, 0.30);
       const nextDelay = waveSpanSec + minGap + extraBreath;
 
@@ -1287,6 +1792,8 @@ kbd {
     DOUBLE_JUMP_STATS,
     TARGET_TYPES,
     MODES,
+    createSeededRng,
+    getTodaySeedKey,
     requiredJumpsForY,
     ascendTimeToY,
     fallTimeFromY,
@@ -1502,6 +2009,66 @@ kbd {
       }
     }
 
+    playPerfect() {
+      if (!this.sfxEnabled) return;
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [880, 1318.51, 1760].forEach((freq, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        const t = now + i * 0.025;
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.10, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g);
+        g.connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + 0.24);
+      });
+    }
+
+    playWhiff() {
+      if (!this.sfxEnabled) return;
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(210, now);
+      o.frequency.exponentialRampToValueAtTime(115, now + 0.11);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start(now);
+      o.stop(now + 0.13);
+    }
+
+    playRivalPassed() {
+      if (!this.sfxEnabled) return;
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [587.33, 783.99, 1174.66].forEach((freq, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        const t = now + i * 0.055;
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        o.connect(g);
+        g.connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + 0.24);
+      });
+    }
+
     playDamage(isBomb) {
       if (!this.sfxEnabled) return;
       this.unlock();
@@ -1636,8 +2203,353 @@ kbd {
   </script>
   <script>
 /* ============================================================================
- * RONIN 360 — Core Flash-Style Arcade Engine
- * Fruit Ninja × Flappy Bird × Laser-Blade Ronin
+ * RONIN 360 — Live Supabase Backend Client (PostGIS Nearby Top 10 + Leagues)
+ * Zero external SDK needed — uses native fetch + Supabase publishable key
+ * ============================================================================ */
+(function (root) {
+  'use strict';
+
+  const SUPABASE_URL = 'https://zxmvqhhyjfdhttedydsc.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fcPUVdg0LL5Hn6dnf3ybkQ_l_FyP3s9';
+  const IDENTITY_KEY = 'ronin360_identity_v2';
+
+  function generateUUID() {
+    if (root.crypto && typeof root.crypto.randomUUID === 'function') {
+      return root.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  function generateSecret() {
+    const bytes = new Uint8Array(24);
+    if (root.crypto && root.crypto.getRandomValues) {
+      root.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function snapCoord(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return Math.round(v * 40) / 40; // ~2.5 km privacy grid
+  }
+
+  function loadIdentity() {
+    try {
+      const raw = localStorage.getItem(IDENTITY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.playerId && parsed.secret) return parsed;
+      }
+    } catch (_) {}
+    const fresh = {
+      playerId: generateUUID(),
+      secret: generateSecret(),
+      handle: 'RONIN_' + String(Math.floor(100 + Math.random() * 899)),
+      lat: null,
+      lng: null,
+      city: null,
+      locationSource: null, // 'gps' | 'ip'
+      activeLeagueCode: null,
+    };
+    saveIdentity(fresh);
+    return fresh;
+  }
+
+  function saveIdentity(idObj) {
+    try {
+      localStorage.setItem(IDENTITY_KEY, JSON.stringify(idObj));
+    } catch (_) {}
+  }
+
+  async function callRpc(fnName, params) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(params || {}),
+    });
+
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (_) {
+      data = { message: text };
+    }
+
+    if (!res.ok) {
+      const msg = (data && (data.message || data.error || data.details)) || `HTTP ${res.status}`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  class OnlineClient {
+    constructor() {
+      this.identity = loadIdentity();
+      this.cachedRivals = []; // [{ handle, best_score, rank }] for mid-run rival popups
+      this.myLeagues = [];
+    }
+
+    getIdentity() {
+      return this.identity;
+    }
+
+    setHandle(newHandle) {
+      const cleaned = String(newHandle || '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9_\- ]/g, '')
+        .trim()
+        .slice(0, 16);
+      if (cleaned.length >= 2) {
+        this.identity.handle = cleaned;
+        saveIdentity(this.identity);
+      }
+      return this.identity.handle;
+    }
+
+    setActiveLeague(code) {
+      this.identity.activeLeagueCode = code ? String(code).toUpperCase().trim() : null;
+      saveIdentity(this.identity);
+    }
+
+    // Request privacy-safe browser GPS (snapped to ~2.5 km grid)
+    requestPreciseCoarseLocation() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('Geolocation not supported'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            this.identity.lat = snapCoord(pos.coords.latitude);
+            this.identity.lng = snapCoord(pos.coords.longitude);
+            this.identity.locationSource = 'gps';
+            if (!this.identity.city) this.identity.city = 'Local Area';
+            saveIdentity(this.identity);
+            resolve({
+              lat: this.identity.lat,
+              lng: this.identity.lng,
+              city: this.identity.city,
+              source: 'gps',
+            });
+          },
+          (err) => reject(err),
+          { enableHighAccuracy: false, timeout: 7000, maximumAge: 600000 }
+        );
+      });
+    }
+
+    // Zero-prompt approximate city/IP fallback so Nearby Top 10 works immediately even without GPS
+    async detectIpFallbackLocation() {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        const res = await fetch('https://get.geojs.io/v1/ip/geo.json', { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) return null;
+        const j = await res.json();
+        const lat = parseFloat(j.latitude);
+        const lng = parseFloat(j.longitude);
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        this.identity.lat = snapCoord(lat);
+        this.identity.lng = snapCoord(lng);
+        this.identity.city = (j.city || j.region || j.country || 'Local Area').slice(0, 32);
+        this.identity.locationSource = 'ip';
+        saveIdentity(this.identity);
+        return {
+          lat: this.identity.lat,
+          lng: this.identity.lng,
+          city: this.identity.city,
+          source: 'ip',
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async ensureCoarseLocation(preferGps) {
+      if (preferGps) {
+        try {
+          const gps = await this.requestPreciseCoarseLocation();
+          // Also try to enrich city name via IP if missing (non-blocking)
+          if (!this.identity.city || this.identity.city === 'Local Area') {
+            fetch('https://get.geojs.io/v1/ip/geo.json')
+              .then((r) => (r.ok ? r.json() : null))
+              .then((j) => {
+                if (j && j.city) {
+                  this.identity.city = String(j.city).slice(0, 32);
+                  saveIdentity(this.identity);
+                }
+              })
+              .catch(() => {});
+          }
+          return gps;
+        } catch (_) {
+          // Fall through to IP fallback
+        }
+      }
+      if (this.identity.lat !== null && this.identity.lng !== null) {
+        return {
+          lat: this.identity.lat,
+          lng: this.identity.lng,
+          city: this.identity.city,
+          source: this.identity.locationSource || 'cached',
+        };
+      }
+      return this.detectIpFallbackLocation();
+    }
+
+    async syncProfile(blade) {
+      return callRpc('upsert_ronin_profile', {
+        p_player_id: this.identity.playerId,
+        p_secret: this.identity.secret,
+        p_handle: this.identity.handle,
+        p_blade: blade || 'cyan',
+        p_lat: this.identity.lat,
+        p_lng: this.identity.lng,
+        p_city: this.identity.city,
+      });
+    }
+
+    async submitRun({ blade, mode, score, sliced, perfects, maxCombo, durationMs, seedKey }) {
+      if (score <= 0 || durationMs < 1000) return null;
+      return callRpc('submit_ronin_run', {
+        p_player_id: this.identity.playerId,
+        p_secret: this.identity.secret,
+        p_handle: this.identity.handle,
+        p_blade: blade || 'cyan',
+        p_mode: mode,
+        p_score: Math.floor(score),
+        p_sliced: Math.floor(sliced),
+        p_perfects: Math.floor(perfects),
+        p_max_combo: Math.floor(maxCombo),
+        p_duration_ms: Math.floor(durationMs),
+        p_seed_key: seedKey || null,
+        p_lat: this.identity.lat,
+        p_lng: this.identity.lng,
+        p_city: this.identity.city,
+      });
+    }
+
+    async getNearbyLeaderboard(mode, seedKey) {
+      const loc = await this.ensureCoarseLocation(false);
+      if (!loc || loc.lat === null || loc.lng === null) {
+        return { needsLocation: true, entries: [] };
+      }
+      const rows = await callRpc('get_nearby_leaderboard', {
+        p_lat: loc.lat,
+        p_lng: loc.lng,
+        p_mode: mode || 'arcade',
+        p_seed_key: seedKey || null,
+      });
+      return { needsLocation: false, location: loc, entries: Array.isArray(rows) ? rows : [] };
+    }
+
+    async getGlobalLeaderboard(mode, seedKey, limit) {
+      const rows = await callRpc('get_global_leaderboard', {
+        p_mode: mode || 'arcade',
+        p_seed_key: seedKey || null,
+        p_limit: limit || 25,
+      });
+      return Array.isArray(rows) ? rows : [];
+    }
+
+    async createLeague({ name, mode, weeklyReset, blade }) {
+      const res = await callRpc('create_ronin_league', {
+        p_player_id: this.identity.playerId,
+        p_secret: this.identity.secret,
+        p_handle: this.identity.handle,
+        p_blade: blade || 'cyan',
+        p_name: name,
+        p_mode: mode || 'arcade',
+        p_weekly_reset: weeklyReset !== false,
+      });
+      if (res && res.code) {
+        this.setActiveLeague(res.code);
+      }
+      return res;
+    }
+
+    async joinLeague({ code, blade }) {
+      const res = await callRpc('join_ronin_league', {
+        p_player_id: this.identity.playerId,
+        p_secret: this.identity.secret,
+        p_handle: this.identity.handle,
+        p_blade: blade || 'cyan',
+        p_code: String(code || '').toUpperCase().trim(),
+      });
+      if (res && res.code) {
+        this.setActiveLeague(res.code);
+      }
+      return res;
+    }
+
+    async getMyLeagues() {
+      const rows = await callRpc('get_player_leagues', {
+        p_player_id: this.identity.playerId,
+      });
+      this.myLeagues = Array.isArray(rows) ? rows : [];
+      return this.myLeagues;
+    }
+
+    async getLeagueLeaderboard(code) {
+      return callRpc('get_league_leaderboard', {
+        p_code: String(code || '').toUpperCase().trim(),
+      });
+    }
+
+    buildLeagueShareUrl(code) {
+      const base =
+        root.location && root.location.origin && root.location.origin !== 'null'
+          ? `${root.location.origin}${root.location.pathname}`
+          : 'https://harraheed.github.io/ronin-360/';
+      return `${base}?league=${encodeURIComponent(code)}`;
+    }
+
+    // Preload rivals for mid-run "▲ PASSED RIVAL!" popups
+    async loadRivalsForRun(mode, seedKey) {
+      try {
+        let entries = [];
+        if (this.identity.activeLeagueCode) {
+          const lb = await this.getLeagueLeaderboard(this.identity.activeLeagueCode);
+          if (lb && lb.ok && lb.league && lb.league.mode === mode && Array.isArray(lb.entries)) {
+            entries = lb.entries;
+          }
+        }
+        if (entries.length === 0 && this.identity.lat !== null) {
+          const nb = await this.getNearbyLeaderboard(mode, seedKey);
+          entries = nb.entries || [];
+        }
+        if (entries.length === 0) {
+          entries = await this.getGlobalLeaderboard(mode, seedKey, 20);
+        }
+        this.cachedRivals = entries
+          .filter((e) => e.player_id !== this.identity.playerId && e.best_score > 0)
+          .sort((a, b) => a.best_score - b.best_score);
+      } catch (_) {
+        this.cachedRivals = [];
+      }
+      return this.cachedRivals;
+    }
+  }
+
+  root.RoninOnline = new OnlineClient();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* ============================================================================
+ * RONIN 360 v2 — Flash Arcade Engine + Mobile Multi-Touch + Competitive Online
+ * Fruit Ninja × Flappy Bird × Laser-Blade Ronin × Nearby Top 10 & Leagues
  * ============================================================================ */
 (function () {
   'use strict';
@@ -1648,8 +2560,17 @@ kbd {
     MODES,
     ReachableSpawner,
     requiredJumpsForY,
+    getTodaySeedKey,
   } = window.RoninReachability;
   const Audio = window.RoninAudio;
+  const Online = window.RoninOnline;
+
+  // Register PWA Service Worker when served over http(s)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 
   // Blade color palettes
   const BLADE_THEMES = {
@@ -1664,7 +2585,6 @@ kbd {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
-  // Polyfill roundRect for maximum browser compatibility
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
       const rad = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -1679,9 +2599,14 @@ kbd {
   }
 
   const ui = {
+    stageFrame: document.getElementById('stageFrame'),
     hud: document.getElementById('hud'),
+    hudModeBadge: document.getElementById('hudModeBadge'),
     controlsStrip: document.getElementById('controlsStrip'),
-    touchControls: document.getElementById('touchControls'),
+    splitTouch: document.getElementById('splitTouch'),
+    touchZoneLeft: document.getElementById('touchZoneLeft'),
+    touchZoneRight: document.getElementById('touchZoneRight'),
+    rivalToast: document.getElementById('rivalToast'),
     livesBox: document.getElementById('livesBox'),
     pipGround: document.getElementById('pipGround'),
     pipDouble: document.getElementById('pipDouble'),
@@ -1692,35 +2617,76 @@ kbd {
     titleOverlay: document.getElementById('titleOverlay'),
     pauseOverlay: document.getElementById('pauseOverlay'),
     gameOverOverlay: document.getElementById('gameOverOverlay'),
+    hubOverlay: document.getElementById('hubOverlay'),
+    inputHandle: document.getElementById('inputHandle'),
+    activeLeaguePill: document.getElementById('activeLeaguePill'),
+    activeLeagueText: document.getElementById('activeLeagueText'),
+    btnClearLeague: document.getElementById('btnClearLeague'),
     titleBest: document.getElementById('titleBest'),
     titleBestCombo: document.getElementById('titleBestCombo'),
+    dailySeedLabel: document.getElementById('dailySeedLabel'),
     goScore: document.getElementById('goScore'),
     goBest: document.getElementById('goBest'),
     goSliced: document.getElementById('goSliced'),
     goCombo: document.getElementById('goCombo'),
+    goSyncStatus: document.getElementById('goSyncStatus'),
     gameOverReason: document.getElementById('gameOverReason'),
     newRecordBanner: document.getElementById('newRecordBanner'),
     chkDebugArcs: document.getElementById('chkDebugArcs'),
+    btnFullscreen: document.getElementById('btnFullscreen'),
     btnMusic: document.getElementById('btnMusic'),
     btnSound: document.getElementById('btnSound'),
     btnPause: document.getElementById('btnPause'),
     btnStart: document.getElementById('btnStart'),
+    btnOpenHub: document.getElementById('btnOpenHub'),
+    btnCloseHub: document.getElementById('btnCloseHub'),
+    btnOverBoards: document.getElementById('btnOverBoards'),
     btnResume: document.getElementById('btnResume'),
     btnRestartPause: document.getElementById('btnRestartPause'),
     btnMenuPause: document.getElementById('btnMenuPause'),
     btnRetry: document.getElementById('btnRetry'),
     btnMenuOver: document.getElementById('btnMenuOver'),
-    touchJump: document.getElementById('touchJump'),
-    touchSlash: document.getElementById('touchSlash'),
     bladeSwatches: document.getElementById('bladeSwatches'),
     modePills: document.getElementById('modePills'),
+
+    // Competitive Hub UI
+    hubTabs: document.getElementById('hubTabs'),
+    hubModeFilterRow: document.getElementById('hubModeFilterRow'),
+    hubModeFilter: document.getElementById('hubModeFilter'),
+    btnRefreshGps: document.getElementById('btnRefreshGps'),
+    panelLeaderboard: document.getElementById('panelLeaderboard'),
+    panelLeagues: document.getElementById('panelLeagues'),
+    boardStatus: document.getElementById('boardStatus'),
+    boardList: document.getElementById('boardList'),
+    nearbyPrivacyNote: document.getElementById('nearbyPrivacyNote'),
+    inputLeagueName: document.getElementById('inputLeagueName'),
+    selectLeagueMode: document.getElementById('selectLeagueMode'),
+    chkLeagueWeekly: document.getElementById('chkLeagueWeekly'),
+    btnCreateLeague: document.getElementById('btnCreateLeague'),
+    inputLeagueCode: document.getElementById('inputLeagueCode'),
+    btnJoinLeague: document.getElementById('btnJoinLeague'),
+    leagueMsg: document.getElementById('leagueMsg'),
+    myLeaguesBar: document.getElementById('myLeaguesBar'),
+    leagueDetail: document.getElementById('leagueDetail'),
+    leagueDetailName: document.getElementById('leagueDetailName'),
+    leagueDetailMeta: document.getElementById('leagueDetailMeta'),
+    btnCopyLeagueLink: document.getElementById('btnCopyLeagueLink'),
+    btnPlayLeague: document.getElementById('btnPlayLeague'),
+    leagueBoardList: document.getElementById('leagueBoardList'),
   };
 
+  // Safe haptic helper for mobile devices
+  function vibrate(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
   // Storage helpers
-  const STORE_KEY = 'ronin360_save_v1';
+  const STORE_KEY = 'ronin360_save_v2';
   function loadSave() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem('ronin360_save_v1');
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return { bestScore: 0, bestCombo: 0, blade: 'cyan', mode: 'arcade' };
@@ -1735,14 +2701,26 @@ kbd {
   let selectedBlade = BLADE_THEMES[save.blade] ? save.blade : 'cyan';
   let selectedMode = MODES[save.mode] ? save.mode : 'arcade';
 
+  // Competitive Hub state
+  const hubState = {
+    open: false,
+    returnScreen: 'title',
+    activeTab: 'nearby',    // 'nearby' | 'leagues' | 'daily' | 'global'
+    boardMode: 'arcade',    // 'arcade' | 'daily' | 'master'
+    selectedLeague: null,   // { code, name, mode, ... }
+  };
+
   // Game State
   const state = {
     screen: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
     time: 0,
+    runStartPerf: 0,
+    runDurationMs: 0,
     score: 0,
     combo: 0,
     maxCombo: 0,
     slicedCount: 0,
+    perfectCount: 0,
     lives: 3,
     maxLives: 3,
     hitstop: 0,
@@ -1755,6 +2733,9 @@ kbd {
     overdrive: false,
     lastDeathReason: 'BLADE SHATTERED',
     gameOverLockout: 0,
+    rivalsQueue: [],
+    rivalToastTimer: 0,
+    touchHintTimer: 0,
   };
 
   let spawner = new ReachableSpawner(selectedMode);
@@ -1769,21 +2750,19 @@ kbd {
     jumpBufferTimer: 0,
     slashBufferTimer: 0,
 
-    // Jump & double jump mechanics
-    jumpsUsed: 0,        // 0 = on ground, 1 = used single jump, 2 = used double jump
+    jumpsUsed: 0,
     isHoldingJump: false,
     jumpHoldTimer: 0,
     maxHoldForCurrentJump: PHYSICS.MAX_JUMP_HOLD,
-    doubleJumpSpin: 0,   // visual somersault angle
+    doubleJumpSpin: 0,
 
-    // 360° laser slash state
-    slashTimer: 0,       // > 0 while active hitbox
-    slashCooldown: 0,    // > 0 until next slash allowed
+    slashTimer: 0,
+    slashCooldown: 0,
     slashHitsThisSwing: 0,
+    slashActiveFlag: false,
     slashId: 0,
     slashAngleStart: 0,
 
-    // Invulnerability & animation
     invulnTimer: 0,
     runCycle: 0,
     scarfNodes: [],
@@ -1793,14 +2772,10 @@ kbd {
   function resetScarf() {
     player.scarfNodes = [];
     for (let i = 0; i < 8; i++) {
-      player.scarfNodes.push({
-        x: player.x - i * 8,
-        y: player.y - 36,
-      });
+      player.scarfNodes.push({ x: player.x - i * 8, y: player.y - 36 });
     }
   }
 
-  // World entities
   let obstacles = [];
   let slicedHalves = [];
   let particles = [];
@@ -1808,7 +2783,6 @@ kbd {
   let popups = [];
   let petals = [];
 
-  // Parallax decorative layers
   const clouds = Array.from({ length: 6 }, (_, i) => ({
     x: i * 190 + Math.random() * 80,
     y: 48 + Math.random() * 120,
@@ -1831,7 +2805,6 @@ kbd {
 
   let groundScroll = 0;
 
-  // Initialize drifting cherry blossom / neon ember petals
   function initPetals() {
     petals = Array.from({ length: 22 }, () => ({
       x: Math.random() * PHYSICS.WIDTH,
@@ -1848,14 +2821,19 @@ kbd {
   resetScarf();
 
   // ==========================================================================
-  // INPUT HANDLING (Keyboard, Mouse, Touch)
+  // INPUT HANDLING (Keyboard, Mouse, Multi-Touch Split Screen)
   // ==========================================================================
   const JUMP_KEYS = new Set(['Space', 'KeyW', 'ArrowUp']);
   const SLASH_KEYS = new Set(['KeyJ', 'KeyX', 'KeyZ', 'KeyK', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
 
+  function isTypingInInput() {
+    const el = document.activeElement;
+    return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+  }
+
   function onJumpPress() {
     Audio.unlock();
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     player.isHoldingJump = true;
     player.jumpBufferTimer = PHYSICS.JUMP_BUFFER;
     tryExecuteJump();
@@ -1867,13 +2845,12 @@ kbd {
 
   function onSlashPress() {
     Audio.unlock();
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     player.slashBufferTimer = 0.09;
     tryExecuteSlash();
   }
 
   function tryExecuteJump() {
-    // Ground / Coyote Jump
     if (player.onGround || player.coyoteTimer > 0) {
       player.vy = PHYSICS.JUMP_VEL;
       player.onGround = false;
@@ -1885,22 +2862,23 @@ kbd {
       player.doubleJumpSpin = 0;
 
       Audio.playJump(false);
+      vibrate(8);
       spawnDustBurst(player.x, PHYSICS.GROUND_Y, 9, '#d8e4ff');
       updateJumpPips();
       return true;
     }
 
-    // Mid-Air Double Jump!
     if (player.jumpsUsed === 1) {
       player.vy = PHYSICS.DOUBLE_JUMP_VEL;
       player.jumpBufferTimer = 0;
       player.jumpsUsed = 2;
       player.jumpHoldTimer = 0;
       player.maxHoldForCurrentJump = PHYSICS.MAX_DJ_HOLD;
-      player.doubleJumpSpin = Math.PI * 2; // trigger crisp 360 somersault
+      player.doubleJumpSpin = Math.PI * 2;
 
       const blade = getActiveBladeTheme();
       Audio.playJump(true);
+      vibrate(14);
       shockwaves.push({
         x: player.x,
         y: player.y - 6,
@@ -1925,10 +2903,10 @@ kbd {
     player.slashCooldown = PHYSICS.SLASH_COOLDOWN;
     player.slashBufferTimer = 0;
     player.slashHitsThisSwing = 0;
+    player.slashActiveFlag = true;
     player.slashId++;
     player.slashAngleStart = Math.random() * Math.PI * 0.4;
 
-    // Mid-air micro-stall makes aerial 360 slicing feel super crisp & forgiving
     if (!player.onGround && player.vy > PHYSICS.SLASH_AIR_STALL_VY) {
       player.vy = PHYSICS.SLASH_AIR_STALL_VY;
     }
@@ -1946,24 +2924,29 @@ kbd {
       flatY: false,
     });
 
-    // Check immediate hits on press frame
     checkSlashCollisions();
     return true;
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || isTypingInInput()) return;
 
-    if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (e.code === 'Escape') {
+      if (hubState.open) { closeHub(); return; }
       if (state.screen === 'playing') pauseGame();
       else if (state.screen === 'paused') resumeGame();
       return;
     }
 
-    if (e.code === 'KeyM') {
-      toggleMusic();
+    if (hubState.open) return;
+
+    if (e.code === 'KeyP') {
+      if (state.screen === 'playing') pauseGame();
+      else if (state.screen === 'paused') resumeGame();
       return;
     }
+
+    if (e.code === 'KeyM') { toggleMusic(); return; }
 
     if (e.code === 'KeyD') {
       state.debugArcs = !state.debugArcs;
@@ -1998,15 +2981,13 @@ kbd {
   });
 
   window.addEventListener('keyup', (e) => {
-    if (JUMP_KEYS.has(e.code)) {
-      onJumpRelease();
-    }
+    if (JUMP_KEYS.has(e.code)) onJumpRelease();
   });
 
-  // Mouse controls on canvas: Left-click = Jump (holdable), Right-click = 360° Slash
+  // Desktop mouse controls
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', (e) => {
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     if (e.button === 0) onJumpPress();
     else if (e.button === 2) onSlashPress();
   });
@@ -2014,19 +2995,41 @@ kbd {
     if (e.button === 0) onJumpRelease();
   });
 
-  // Touch buttons
-  ui.touchJump.addEventListener('pointerdown', (e) => {
+  // Mobile Split-Screen Multi-Touch Zones (independent left/right thumb tracking!)
+  let activeJumpPointerId = null;
+
+  ui.touchZoneLeft.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    activeJumpPointerId = e.pointerId;
+    ui.touchZoneLeft.classList.add('pressed-left');
     onJumpPress();
   });
-  ui.touchJump.addEventListener('pointerup', (e) => {
+  const endLeftTouch = (e) => {
+    if (activeJumpPointerId === e.pointerId || activeJumpPointerId === null) {
+      activeJumpPointerId = null;
+      ui.touchZoneLeft.classList.remove('pressed-left');
+      onJumpRelease();
+    }
+  };
+  ui.touchZoneLeft.addEventListener('pointerup', endLeftTouch);
+  ui.touchZoneLeft.addEventListener('pointercancel', endLeftTouch);
+  ui.touchZoneLeft.addEventListener('pointerleave', endLeftTouch);
+
+  ui.touchZoneRight.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    onJumpRelease();
-  });
-  ui.touchJump.addEventListener('pointercancel', onJumpRelease);
-  ui.touchSlash.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
+    ui.touchZoneRight.classList.add('pressed-right');
     onSlashPress();
+    setTimeout(() => ui.touchZoneRight.classList.remove('pressed-right'), 110);
+  });
+
+  // Fullscreen toggle
+  ui.btnFullscreen.addEventListener('click', () => {
+    const target = ui.stageFrame || document.documentElement;
+    if (!document.fullscreenElement) {
+      if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
   });
 
   // UI Button Bindings
@@ -2044,6 +3047,14 @@ kbd {
   ui.btnSound.addEventListener('click', toggleSound);
   ui.chkDebugArcs.addEventListener('change', (e) => {
     state.debugArcs = e.target.checked;
+  });
+
+  // Handle input
+  ui.inputHandle.value = Online.getIdentity().handle;
+  ui.inputHandle.addEventListener('change', () => {
+    const clean = Online.setHandle(ui.inputHandle.value);
+    ui.inputHandle.value = clean;
+    Online.syncProfile(selectedBlade).catch(() => {});
   });
 
   // Blade crystal swatches
@@ -2067,6 +3078,12 @@ kbd {
     syncPickerUI();
   });
 
+  ui.btnClearLeague.addEventListener('click', () => {
+    Online.setActiveLeague(null);
+    hubState.selectedLeague = null;
+    updateActiveLeaguePill();
+  });
+
   function syncPickerUI() {
     ui.bladeSwatches.querySelectorAll('.swatch').forEach((el) => {
       el.classList.toggle('active', el.dataset.blade === selectedBlade);
@@ -2079,6 +3096,21 @@ kbd {
     ui.titleBest.textContent = save.bestScore;
     ui.titleBestCombo.textContent = save.bestCombo;
     ui.bestValue.textContent = save.bestScore;
+    ui.dailySeedLabel.textContent = `Daily Seed: ${getTodaySeedKey()}`;
+    updateActiveLeaguePill();
+  }
+
+  function updateActiveLeaguePill() {
+    const code = Online.getIdentity().activeLeagueCode;
+    if (code) {
+      const name = hubState.selectedLeague && hubState.selectedLeague.code === code
+        ? hubState.selectedLeague.name
+        : code;
+      ui.activeLeagueText.textContent = `⚔ ACTIVE LEAGUE: ${name} (${code})`;
+      ui.activeLeaguePill.classList.remove('hidden');
+    } else {
+      ui.activeLeaguePill.classList.add('hidden');
+    }
   }
 
   function toggleMusic() {
@@ -2097,18 +3129,350 @@ kbd {
   }
 
   // ==========================================================================
+  // COMPETITIVE HUB (Nearby Top 10, Global, Daily, Custom Leagues)
+  // ==========================================================================
+  ui.btnOpenHub.addEventListener('click', () => openHub('nearby'));
+  ui.btnOverBoards.addEventListener('click', () => {
+    const prefTab = Online.getIdentity().activeLeagueCode ? 'leagues' : (selectedMode === 'daily' ? 'daily' : 'nearby');
+    openHub(prefTab);
+  });
+  ui.btnCloseHub.addEventListener('click', closeHub);
+
+  ui.hubTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('.hub-tab');
+    if (!tab) return;
+    setHubTab(tab.dataset.tab);
+  });
+
+  ui.hubModeFilter.addEventListener('click', (e) => {
+    const pill = e.target.closest('.mini-pill');
+    if (!pill) return;
+    hubState.boardMode = pill.dataset.boardMode;
+    ui.hubModeFilter.querySelectorAll('.mini-pill').forEach((el) => {
+      el.classList.toggle('active', el.dataset.boardMode === hubState.boardMode);
+    });
+    refreshLeaderboardTab();
+  });
+
+  ui.btnRefreshGps.addEventListener('click', async () => {
+    ui.boardStatus.textContent = 'Requesting coarse location (~2.5 km grid)...';
+    try {
+      await Online.ensureCoarseLocation(true);
+      await Online.syncProfile(selectedBlade);
+      await refreshLeaderboardTab();
+    } catch (err) {
+      ui.boardStatus.textContent = `Location unavailable (${err.message}). Using approximate region if available.`;
+    }
+  });
+
+  ui.btnCreateLeague.addEventListener('click', async () => {
+    const name = ui.inputLeagueName.value.trim();
+    if (name.length < 2) {
+      setLeagueMsg('Enter a league name (2+ characters).', true);
+      return;
+    }
+    setLeagueMsg('Creating league...', false);
+    try {
+      const res = await Online.createLeague({
+        name,
+        mode: ui.selectLeagueMode.value,
+        weeklyReset: ui.chkLeagueWeekly.checked,
+        blade: selectedBlade,
+      });
+      ui.inputLeagueName.value = '';
+      setLeagueMsg(`Created "${res.name}" — Code: ${res.code}`, false);
+      await refreshLeaguesTab(res.code);
+    } catch (err) {
+      setLeagueMsg(err.message || 'Could not create league', true);
+    }
+  });
+
+  ui.btnJoinLeague.addEventListener('click', async () => {
+    const code = ui.inputLeagueCode.value.trim().toUpperCase();
+    if (code.length !== 6) {
+      setLeagueMsg('Enter a valid 6-character league code.', true);
+      return;
+    }
+    setLeagueMsg(`Joining ${code}...`, false);
+    try {
+      const res = await Online.joinLeague({ code, blade: selectedBlade });
+      ui.inputLeagueCode.value = '';
+      setLeagueMsg(`Joined "${res.name}" (${res.code})!`, false);
+      await refreshLeaguesTab(res.code);
+    } catch (err) {
+      setLeagueMsg(err.message || 'League not found', true);
+    }
+  });
+
+  ui.btnCopyLeagueLink.addEventListener('click', async () => {
+    if (!hubState.selectedLeague) return;
+    const code = hubState.selectedLeague.code;
+    const url = Online.buildLeagueShareUrl(code);
+    try {
+      if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
+        await navigator.share({
+          title: `Join ${hubState.selectedLeague.name} on RONIN 360°`,
+          text: `Beat my score in ${hubState.selectedLeague.name}! Code: ${code}`,
+          url,
+        });
+        setLeagueMsg('Shared invite!', false);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setLeagueMsg(`Copied invite link (${code})!`, false);
+    } catch (_) {
+      prompt('Copy this league invite link:', url);
+    }
+  });
+
+  ui.btnPlayLeague.addEventListener('click', () => {
+    if (!hubState.selectedLeague) return;
+    const lg = hubState.selectedLeague;
+    Online.setActiveLeague(lg.code);
+    if (MODES[lg.mode]) {
+      selectedMode = lg.mode;
+      save.mode = selectedMode;
+      writeSave(save);
+      syncPickerUI();
+    }
+    closeHub();
+    startGame();
+  });
+
+  function setLeagueMsg(text, isErr) {
+    ui.leagueMsg.textContent = text;
+    ui.leagueMsg.classList.toggle('error', !!isErr);
+  }
+
+  function openHub(initialTab) {
+    hubState.open = true;
+    hubState.returnScreen = state.screen;
+    ui.hubOverlay.classList.remove('hidden');
+    if (selectedMode === 'arcade' || selectedMode === 'daily' || selectedMode === 'master') {
+      hubState.boardMode = selectedMode;
+      ui.hubModeFilter.querySelectorAll('.mini-pill').forEach((el) => {
+        el.classList.toggle('active', el.dataset.boardMode === hubState.boardMode);
+      });
+    }
+    setHubTab(initialTab || 'nearby');
+  }
+
+  function closeHub() {
+    hubState.open = false;
+    ui.hubOverlay.classList.add('hidden');
+    updateActiveLeaguePill();
+  }
+
+  function setHubTab(tabName) {
+    hubState.activeTab = tabName;
+    ui.hubTabs.querySelectorAll('.hub-tab').forEach((el) => {
+      el.classList.toggle('active', el.dataset.tab === tabName);
+    });
+
+    const isLeagues = tabName === 'leagues';
+    const isNearby = tabName === 'nearby';
+    const isDaily = tabName === 'daily';
+
+    ui.panelLeagues.classList.toggle('hidden', !isLeagues);
+    ui.panelLeaderboard.classList.toggle('hidden', isLeagues);
+    ui.hubModeFilterRow.classList.toggle('hidden', isLeagues || isDaily);
+    ui.btnRefreshGps.classList.toggle('hidden', !isNearby);
+    ui.nearbyPrivacyNote.classList.toggle('hidden', !isNearby);
+
+    if (isLeagues) {
+      refreshLeaguesTab(Online.getIdentity().activeLeagueCode);
+    } else {
+      refreshLeaderboardTab();
+    }
+  }
+
+  function renderBoardRows(container, rows, showDistance) {
+    container.innerHTML = '';
+    const myId = Online.getIdentity().playerId;
+
+    if (!rows || rows.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'hub-status';
+      empty.textContent = 'No ranked runs here yet — play a run to claim #1!';
+      container.appendChild(empty);
+      return;
+    }
+
+    rows.forEach((row) => {
+      const div = document.createElement('div');
+      const isMe = row.player_id === myId;
+      div.className = `board-row rank-${row.rank}${isMe ? ' is-me' : ''}`;
+
+      const medal = row.rank === 1 ? '👑' : `#${row.rank}`;
+      const bladeHex = (BLADE_THEMES[row.blade] || BLADE_THEMES.cyan).main;
+      const distText = showDistance && row.distance_km != null
+        ? (row.distance_km <= 3 ? '< 3 km' : `~${row.distance_km} km`)
+        : '';
+      const subParts = [];
+      if (row.city) subParts.push(row.city);
+      if (distText) subParts.push(distText);
+      const subStr = subParts.join(' · ');
+
+      const rankEl = document.createElement('div');
+      rankEl.className = 'board-rank';
+      rankEl.textContent = medal;
+
+      const playerEl = document.createElement('div');
+      playerEl.className = 'board-player';
+      const dot = document.createElement('span');
+      dot.className = 'blade-dot';
+      dot.style.background = bladeHex;
+      const nameWrap = document.createElement('div');
+      nameWrap.style.minWidth = '0';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'board-name';
+      nameEl.textContent = row.handle + (isMe ? ' (YOU)' : '');
+      nameWrap.appendChild(nameEl);
+      if (subStr) {
+        const subEl = document.createElement('div');
+        subEl.className = 'board-sub';
+        subEl.textContent = subStr;
+        nameWrap.appendChild(subEl);
+      }
+      playerEl.appendChild(dot);
+      playerEl.appendChild(nameWrap);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'board-meta';
+      metaEl.textContent = `${row.max_combo || 0}× CMB · ${row.perfects || 0}★`;
+
+      const scoreEl = document.createElement('div');
+      scoreEl.className = 'board-score';
+      scoreEl.textContent = String(row.best_score || 0);
+
+      div.appendChild(rankEl);
+      div.appendChild(playerEl);
+      div.appendChild(metaEl);
+      div.appendChild(scoreEl);
+      container.appendChild(div);
+    });
+  }
+
+  async function refreshLeaderboardTab() {
+    const tab = hubState.activeTab;
+    const mode = tab === 'daily' ? 'daily' : hubState.boardMode;
+    const seedKey = mode === 'daily' ? getTodaySeedKey() : null;
+
+    ui.boardList.innerHTML = '';
+    ui.boardStatus.textContent = 'Fetching live Dojo rankings...';
+
+    try {
+      if (tab === 'nearby') {
+        const res = await Online.getNearbyLeaderboard(mode, seedKey);
+        if (res.needsLocation) {
+          ui.boardStatus.textContent = 'Click "Update Local GPS" above to find the 10 closest players near you!';
+          return;
+        }
+        const locLabel = res.location.city ? `${res.location.city} (~2.5 km grid)` : '~2.5 km local grid';
+        ui.boardStatus.textContent = `10 Closest Ronins to ${locLabel} • ${mode.toUpperCase()}`;
+        renderBoardRows(ui.boardList, res.entries, true);
+      } else {
+        const rows = await Online.getGlobalLeaderboard(mode, seedKey, 25);
+        ui.boardStatus.textContent = tab === 'daily'
+          ? `Today's Daily Seed (${seedKey}) — Everyone faces the exact same waves!`
+          : `Global Top 25 • ${mode.toUpperCase()}`;
+        renderBoardRows(ui.boardList, rows, false);
+      }
+    } catch (err) {
+      ui.boardStatus.textContent = `Offline or unavailable: ${err.message}`;
+    }
+  }
+
+  async function refreshLeaguesTab(selectCode) {
+    ui.myLeaguesBar.innerHTML = '';
+    try {
+      const leagues = await Online.getMyLeagues();
+      if (leagues.length === 0) {
+        ui.myLeaguesBar.innerHTML = '<span class="hub-status">No leagues yet — create one above or enter a friend\'s 6-character code!</span>';
+        ui.leagueDetail.classList.add('hidden');
+        return;
+      }
+
+      const targetCode = selectCode || Online.getIdentity().activeLeagueCode || leagues[0].code;
+      leagues.forEach((lg) => {
+        const btn = document.createElement('button');
+        btn.className = 'league-chip' + (lg.code === targetCode ? ' active' : '');
+        btn.textContent = `${lg.name} (${lg.member_count})`;
+        btn.addEventListener('click', () => loadLeagueDetail(lg.code));
+        ui.myLeaguesBar.appendChild(btn);
+      });
+
+      await loadLeagueDetail(targetCode);
+    } catch (err) {
+      setLeagueMsg(`Could not load leagues: ${err.message}`, true);
+    }
+  }
+
+  async function loadLeagueDetail(code) {
+    Online.setActiveLeague(code);
+    ui.leagueDetail.classList.remove('hidden');
+    ui.leagueBoardList.innerHTML = '<div class="hub-status">Loading league board...</div>';
+
+    try {
+      const data = await Online.getLeagueLeaderboard(code);
+      if (!data || !data.ok) {
+        setLeagueMsg((data && data.error) || 'League not found', true);
+        return;
+      }
+      hubState.selectedLeague = data.league;
+      updateActiveLeaguePill();
+
+      // Highlight selected chip
+      Array.from(ui.myLeaguesBar.children).forEach((el) => {
+        el.classList.toggle('active', el.textContent.startsWith(data.league.name + ' ('));
+      });
+
+      ui.leagueDetailName.textContent = `⚔ ${data.league.name}  [${data.league.code}]`;
+      const cycleText = data.league.weekly_reset
+        ? `Weekly (${data.league.week_key})` + (data.league.prev_champion ? ` • Last Week 👑 ${data.league.prev_champion}` : '')
+        : 'All-Time';
+      ui.leagueDetailMeta.textContent = `${data.league.mode.toUpperCase()} Mode • ${cycleText}`;
+      renderBoardRows(ui.leagueBoardList, data.entries, false);
+    } catch (err) {
+      ui.leagueBoardList.innerHTML = `<div class="hub-status">Error: ${err.message}</div>`;
+    }
+  }
+
+  // Handle ?league=CODE invite links automatically on startup!
+  async function checkInviteUrlOnBoot() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('league');
+      if (code && /^[A-Za-z0-9]{6}$/.test(code.trim())) {
+        const cleanCode = code.trim().toUpperCase();
+        await Online.joinLeague({ code: cleanCode, blade: selectedBlade });
+        setLeagueMsg(`Joined league ${cleanCode} via invite link!`, false);
+        openHub('leagues');
+      } else {
+        // Silently warm up IP fallback location in background so Nearby Top 10 is instant
+        Online.ensureCoarseLocation(false).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  // ==========================================================================
   // GAME LIFECYCLE
   // ==========================================================================
   function startGame() {
     Audio.unlock();
     const cfg = MODES[selectedMode];
-    spawner = new ReachableSpawner(selectedMode);
+    const seedKey = cfg.seeded ? getTodaySeedKey() : null;
+    spawner = new ReachableSpawner(selectedMode, seedKey ? `ronin360-daily-${seedKey}` : null);
+    spawner.seedKey = seedKey;
 
     state.screen = 'playing';
+    state.runStartPerf = performance.now();
+    state.runDurationMs = 0;
     state.score = 0;
     state.combo = 0;
     state.maxCombo = 0;
     state.slicedCount = 0;
+    state.perfectCount = 0;
     state.lives = cfg.lives;
     state.maxLives = cfg.lives;
     state.hitstop = 0;
@@ -2118,6 +3482,8 @@ kbd {
     state.breachFlash = 0;
     state.overdrive = false;
     state.lastDeathReason = 'BLADE SHATTERED';
+    state.rivalToastTimer = 0;
+    state.touchHintTimer = 4.2;
 
     player.y = PHYSICS.GROUND_Y;
     player.vy = 0;
@@ -2132,6 +3498,7 @@ kbd {
     player.slashTimer = 0;
     player.slashCooldown = 0;
     player.slashHitsThisSwing = 0;
+    player.slashActiveFlag = false;
     player.invulnTimer = 0;
     player.afterimages = [];
     resetScarf();
@@ -2145,13 +3512,24 @@ kbd {
     ui.titleOverlay.classList.add('hidden');
     ui.pauseOverlay.classList.add('hidden');
     ui.gameOverOverlay.classList.add('hidden');
+    ui.hubOverlay.classList.add('hidden');
+    hubState.open = false;
+
     ui.hud.classList.remove('hidden');
+    ui.hudModeBadge.textContent = selectedMode === 'daily' ? 'DAILY ★' : selectedMode.toUpperCase();
     ui.controlsStrip.classList.remove('hidden');
-    ui.touchControls.classList.remove('hidden');
+    ui.splitTouch.classList.remove('hidden', 'faded');
+    ui.rivalToast.classList.add('hidden');
 
     renderLivesUI();
     updateScoreUI();
     updateJumpPips();
+
+    // Load rival ladder for live mid-run "▲ PASSED RIVAL!" popups
+    state.rivalsQueue = [];
+    Online.loadRivalsForRun(selectedMode, seedKey).then((list) => {
+      state.rivalsQueue = list.filter((r) => r.best_score > state.score);
+    });
 
     if (Audio.musicEnabled) Audio.startMusic();
   }
@@ -2173,7 +3551,8 @@ kbd {
     Audio.stopMusic();
     ui.hud.classList.add('hidden');
     ui.controlsStrip.classList.add('hidden');
-    ui.touchControls.classList.add('hidden');
+    ui.splitTouch.classList.add('hidden');
+    ui.rivalToast.classList.add('hidden');
     ui.pauseOverlay.classList.add('hidden');
     ui.gameOverOverlay.classList.add('hidden');
     ui.titleOverlay.classList.remove('hidden');
@@ -2184,7 +3563,10 @@ kbd {
     state.screen = 'gameover';
     state.lastDeathReason = reason || 'HONOR FALLEN';
     state.gameOverLockout = 0.48;
+    state.runDurationMs = Math.max(1000, Math.round(performance.now() - state.runStartPerf));
     Audio.stopMusic();
+    ui.splitTouch.classList.add('hidden');
+    ui.rivalToast.classList.add('hidden');
 
     let isNewRecord = false;
     if (state.score > save.bestScore) {
@@ -2199,16 +3581,42 @@ kbd {
     ui.gameOverReason.textContent = state.lastDeathReason;
     ui.goScore.textContent = state.score;
     ui.goBest.textContent = save.bestScore;
-    ui.goSliced.textContent = state.slicedCount;
+    ui.goSliced.textContent = `${state.slicedCount} / ${state.perfectCount}★`;
     ui.goCombo.textContent = state.maxCombo;
     ui.newRecordBanner.classList.toggle('hidden', !isNewRecord);
     ui.bestValue.textContent = save.bestScore;
-
     ui.gameOverOverlay.classList.remove('hidden');
+
+    // Submit score to Supabase Dojo Cloud automatically!
+    if (state.score > 0) {
+      ui.goSyncStatus.textContent = 'Syncing score to Nearby Top 10 & Leagues...';
+      Online.submitRun({
+        blade: selectedBlade,
+        mode: selectedMode,
+        score: state.score,
+        sliced: state.slicedCount,
+        perfects: state.perfectCount,
+        maxCombo: state.maxCombo,
+        durationMs: state.runDurationMs,
+        seedKey: spawner.seedKey,
+      })
+        .then((res) => {
+          if (res && res.ok) {
+            ui.goSyncStatus.textContent = `✓ Ranked online as ${Online.getIdentity().handle} (Best ${selectedMode.toUpperCase()}: ${res.best_score})`;
+          } else {
+            ui.goSyncStatus.textContent = 'Saved locally.';
+          }
+        })
+        .catch(() => {
+          ui.goSyncStatus.textContent = 'Saved locally (offline — reconnect to rank online).';
+        });
+    } else {
+      ui.goSyncStatus.textContent = 'Slice targets to post an online score!';
+    }
   }
 
   // ==========================================================================
-  // HUD UPDATES
+  // HUD UPDATES & RIVAL POPUPS
   // ==========================================================================
   function renderLivesUI() {
     ui.livesBox.innerHTML = '';
@@ -2228,12 +3636,20 @@ kbd {
       ui.comboText.textContent = state.overdrive
         ? `⚡ OVERDRIVE x${state.combo}`
         : `x${state.combo} COMBO`;
-      // Retrigger pop animation
       ui.comboBadge.style.animation = 'none';
       void ui.comboBadge.offsetWidth;
       ui.comboBadge.style.animation = '';
     } else {
       ui.comboBadge.classList.add('hidden');
+    }
+
+    // Check if we just beat the next rival on the active ladder!
+    while (state.rivalsQueue.length > 0 && state.score > state.rivalsQueue[0].best_score) {
+      const passed = state.rivalsQueue.shift();
+      ui.rivalToast.textContent = `▲ PASSED ${passed.handle} (${passed.best_score})!`;
+      ui.rivalToast.classList.remove('hidden');
+      state.rivalToastTimer = 2.1;
+      Audio.playRivalPassed();
     }
   }
 
@@ -2252,7 +3668,7 @@ kbd {
   }
 
   // ==========================================================================
-  // COMBAT, SLICING & DAMAGE
+  // COMBAT, PERFECT SLASH, WHIFF PENALTY & DAMAGE
   // ==========================================================================
   function triggerShake(mag, duration) {
     state.shakeMag = Math.max(state.shakeMag, mag);
@@ -2319,6 +3735,7 @@ kbd {
     state.flashColor = '#ff2a4d';
     state.flashAlpha = isBomb ? 0.55 : 0.34;
     Audio.playDamage(isBomb);
+    vibrate(isBomb ? [60, 30, 60] : [45, 25, 45]);
 
     spawnSparks(impactX || player.x, impactY || (player.y - 24), '#ff3b5c', isBomb ? 26 : 16, 340);
     spawnPopup(
@@ -2345,6 +3762,7 @@ kbd {
     updateScoreUI();
     triggerShake(6, 0.18);
     Audio.playBreach();
+    vibrate([35, 20, 35]);
     spawnPopup(92, Math.max(85, Math.min(410, ob.y)), 'MISSED! -1 ★', '#ff5b77', 1.0);
 
     if (state.lives <= 0) {
@@ -2370,7 +3788,6 @@ kbd {
       const dist = Math.hypot(dx, dy);
 
       if (ob.kind === 'bomb') {
-        // Slashing an EMP mine detonates it!
         if (dist <= slashR + ob.radius * 0.72) {
           ob.sliced = true;
           shockwaves.push({
@@ -2389,22 +3806,23 @@ kbd {
         continue;
       }
 
-      // Sliceable target! Generous circular 360° blade reach
       if (dist <= slashR + ob.radius * 0.92) {
         ob.sliced = true;
+        // Competitive skill ceiling: inner sweet-spot = 2x PERFECT SLASH!
+        ob.wasPerfect = dist <= PHYSICS.PERFECT_RADIUS + ob.radius * 0.45;
         newSlices.push(ob);
       }
     }
 
     if (newSlices.length === 0) return;
 
-    // Reward snappy combos by capping remaining slash cooldown on hit
     player.slashCooldown = Math.min(player.slashCooldown, PHYSICS.SLASH_ACTIVE * 0.5 + PHYSICS.SLASH_HIT_REFRESH);
 
     const cfg = MODES[selectedMode];
     let swingPoints = 0;
     let avgX = 0;
     let avgY = 0;
+    let anyPerfect = false;
 
     newSlices.forEach((ob) => {
       player.slashHitsThisSwing++;
@@ -2414,12 +3832,17 @@ kbd {
       state.overdrive = state.combo >= 10;
 
       const comboMult = state.combo >= 15 ? 3 : state.combo >= 6 ? 2 : 1;
-      const pts = ob.points * cfg.scoreMult * comboMult;
+      const perfectMult = ob.wasPerfect ? 2 : 1;
+      if (ob.wasPerfect) {
+        state.perfectCount++;
+        anyPerfect = true;
+      }
+
+      const pts = ob.points * cfg.scoreMult * comboMult * perfectMult;
       swingPoints += pts;
       avgX += ob.x;
       avgY += ob.y;
 
-      // Spawn TWO crisp laser-bisected halves flying apart!
       const sliceAngle = Math.atan2(ob.y - py, ob.x - px) + Math.PI * 0.5;
       const nx = Math.cos(sliceAngle + Math.PI * 0.5);
       const ny = Math.sin(sliceAngle + Math.PI * 0.5);
@@ -2435,7 +3858,7 @@ kbd {
           color: ob.color,
           rim: ob.rim,
           core: ob.core,
-          cutColor: blade.main,
+          cutColor: ob.wasPerfect ? '#ffe14d' : blade.main,
           rot: ob.rot,
           vrot: side * (5.5 + Math.random() * 4),
           sliceAngle,
@@ -2444,17 +3867,16 @@ kbd {
         });
       });
 
-      // Juicy Flash slice spark burst + plasma cut line
-      spawnSparks(ob.x, ob.y, blade.main, 12, 310);
+      spawnSparks(ob.x, ob.y, ob.wasPerfect ? '#ffe14d' : blade.main, ob.wasPerfect ? 16 : 12, 330);
       spawnSparks(ob.x, ob.y, ob.color, 10, 240);
       shockwaves.push({
         x: ob.x,
         y: ob.y,
         radius: 6,
-        maxRadius: ob.radius * 2.3,
-        color: blade.main,
-        alpha: 0.85,
-        lineWidth: 3,
+        maxRadius: ob.radius * (ob.wasPerfect ? 2.9 : 2.3),
+        color: ob.wasPerfect ? '#ffe14d' : blade.main,
+        alpha: 0.9,
+        lineWidth: ob.wasPerfect ? 4 : 3,
         flatY: false,
       });
     });
@@ -2462,7 +3884,6 @@ kbd {
     avgX /= newSlices.length;
     avgY /= newSlices.length;
 
-    // Multi-slice bonus when slicing 2+ targets in ONE 360° spin!
     const multiCount = player.slashHitsThisSwing;
     let multiBonus = 0;
     if (multiCount >= 2 && newSlices.length >= 1) {
@@ -2472,22 +3893,25 @@ kbd {
     state.score += swingPoints + multiBonus;
     updateScoreUI();
 
-    // Hitstop + Screen Shake + Audio chime
-    state.hitstop = multiCount >= 2 ? 0.044 : 0.026;
-    triggerShake(multiCount >= 2 ? 7 : 3.5, 0.14);
-    state.flashColor = blade.main;
-    state.flashAlpha = multiCount >= 2 ? 0.18 : 0.08;
+    state.hitstop = multiCount >= 2 ? 0.044 : (anyPerfect ? 0.032 : 0.024);
+    triggerShake(multiCount >= 2 ? 7 : (anyPerfect ? 5 : 3.5), 0.14);
+    state.flashColor = anyPerfect ? '#ffe14d' : blade.main;
+    state.flashAlpha = multiCount >= 2 ? 0.19 : (anyPerfect ? 0.13 : 0.08);
     Audio.playSlice(state.combo, multiCount);
+    if (anyPerfect) Audio.playPerfect();
+    vibrate(multiCount >= 2 || anyPerfect ? [16, 18, 22] : 12);
 
-    // Floating Flash popup text
+    const totalGain = swingPoints + multiBonus;
     if (multiCount >= 3) {
-      spawnPopup(avgX, avgY - 24, `TRIPLE SLICE! +${swingPoints + multiBonus}`, '#ffe14d', 1.32);
+      spawnPopup(avgX, avgY - 24, `TRIPLE SLICE! +${totalGain}`, '#ffe14d', 1.32);
     } else if (multiCount === 2) {
-      spawnPopup(avgX, avgY - 20, `DOUBLE SLICE! +${swingPoints + multiBonus}`, '#39ff88', 1.2);
+      spawnPopup(avgX, avgY - 20, `DOUBLE SLICE! +${totalGain}`, '#39ff88', 1.2);
+    } else if (anyPerfect) {
+      spawnPopup(avgX, avgY - 20, `PERFECT! 2× +${totalGain}`, '#ffe14d', 1.18);
     } else if (!player.onGround && player.jumpsUsed === 2) {
-      spawnPopup(avgX, avgY - 16, `SKY SLASH! +${swingPoints}`, blade.main, 1.08);
+      spawnPopup(avgX, avgY - 16, `SKY SLASH! +${totalGain}`, blade.main, 1.08);
     } else {
-      spawnPopup(avgX, avgY - 14, `+${swingPoints}`, '#ffffff', 0.96);
+      spawnPopup(avgX, avgY - 14, `+${totalGain}`, '#ffffff', 0.96);
     }
   }
 
@@ -2497,7 +3921,20 @@ kbd {
   function updatePlaying(dt) {
     state.time += dt;
 
-    // Impact hitstop freeze-frame (keeps Flash slicing super punchy!)
+    if (state.touchHintTimer > 0) {
+      state.touchHintTimer -= dt;
+      if (state.touchHintTimer <= 0) {
+        ui.splitTouch.classList.add('faded');
+      }
+    }
+
+    if (state.rivalToastTimer > 0) {
+      state.rivalToastTimer -= dt;
+      if (state.rivalToastTimer <= 0) {
+        ui.rivalToast.classList.add('hidden');
+      }
+    }
+
     if (state.hitstop > 0) {
       state.hitstop -= dt;
       updateFX(dt * 0.25);
@@ -2513,10 +3950,28 @@ kbd {
     if (player.jumpBufferTimer > 0) player.jumpBufferTimer -= dt;
     if (player.slashBufferTimer > 0) player.slashBufferTimer -= dt;
     if (player.slashCooldown > 0) player.slashCooldown = Math.max(0, player.slashCooldown - dt);
-    if (player.slashTimer > 0) player.slashTimer = Math.max(0, player.slashTimer - dt);
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
 
-    // Execute buffered slash immediately when cooldown ends
+    if (player.slashTimer > 0) {
+      player.slashTimer = Math.max(0, player.slashTimer - dt);
+      // Anti-Spam Whiff Check when active swing ends without hitting anything!
+      if (player.slashTimer === 0 && player.slashActiveFlag) {
+        player.slashActiveFlag = false;
+        if (player.slashHitsThisSwing === 0) {
+          player.slashCooldown += PHYSICS.SLASH_WHIFF_PENALTY;
+          if (state.combo >= 2) {
+            state.combo = 0;
+            state.overdrive = false;
+            updateScoreUI();
+            spawnPopup(player.x, player.y - 62, 'WHIFF! COMBO RESET', '#9aa7c7', 0.92);
+          } else {
+            spawnPopup(player.x, player.y - 56, 'WHIFF', '#8d99b8', 0.82);
+          }
+          Audio.playWhiff();
+        }
+      }
+    }
+
     if (player.slashBufferTimer > 0 && player.slashCooldown <= 0) {
       tryExecuteSlash();
     }
@@ -2529,20 +3984,18 @@ kbd {
           g = PHYSICS.HOLD_GRAVITY;
           player.jumpHoldTimer += dt;
         } else if (!player.isHoldingJump) {
-          g = PHYSICS.RELEASE_GRAVITY; // Crisp short-hop release snap!
+          g = PHYSICS.RELEASE_GRAVITY;
         }
       }
 
       player.vy += g * dt;
       player.y += player.vy * dt;
 
-      // Ceiling clamp
       if (player.y - 48 < PHYSICS.CEIL_Y) {
         player.y = PHYSICS.CEIL_Y + 48;
         if (player.vy < 0) player.vy = 0;
       }
 
-      // Ground landing
       if (player.y >= PHYSICS.GROUND_Y) {
         player.y = PHYSICS.GROUND_Y;
         player.vy = 0;
@@ -2552,7 +4005,6 @@ kbd {
         spawnDustBurst(player.x, PHYSICS.GROUND_Y, 6, '#b8c9f0');
         updateJumpPips();
 
-        // Execute buffered jump on touchdown!
         if (player.jumpBufferTimer > 0) {
           tryExecuteJump();
         }
@@ -2565,12 +4017,10 @@ kbd {
       }
     }
 
-    // Double jump somersault spin decay
     if (player.doubleJumpSpin > 0) {
       player.doubleJumpSpin = Math.max(0, player.doubleJumpSpin - dt * 16);
     }
 
-    // Afterimage trail during slash, double-jump, or overdrive
     if (player.slashTimer > 0 || player.doubleJumpSpin > 0.2 || state.overdrive) {
       if (Math.random() < 0.65) {
         player.afterimages.push({
@@ -2582,7 +4032,6 @@ kbd {
       }
     }
 
-    // Update flowing crimson scarf nodes
     updateScarf(dt, scrollSpeed);
 
     // 3. Spawner (Reachability-Verified Waves!)
@@ -2595,7 +4044,7 @@ kbd {
       spawner.cooldownTimer = wave.nextDelay;
     }
 
-    // 4. Move All Obstacles First, Then Resolve 360° Slash Priority, Then Body/Breach
+    // 4. Move All Obstacles First, Then Unified 360° Slash Priority, Then Body/Breach
     const px = player.x;
     const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
 
@@ -2605,7 +4054,6 @@ kbd {
       ob.rot += ob.rotSpeed * dt;
     }
 
-    // Unified 360° slash check takes priority over body collision AND batches multi-slices cleanly!
     if (player.slashTimer > 0) {
       checkSlashCollisions();
     }
@@ -2617,7 +4065,6 @@ kbd {
         continue;
       }
 
-      // Check body collision (if not sliced)
       const dist = Math.hypot(ob.x - px, ob.y - py);
       const hitDist = PHYSICS.PLAYER_HIT_RADIUS + ob.radius * 0.78;
       if (!ob.hitPlayer && dist < hitDist) {
@@ -2632,7 +4079,6 @@ kbd {
         continue;
       }
 
-      // Check Breach (left edge escape)
       if (ob.x < -ob.radius - 10) {
         if (ob.kind === 'target' && !ob.breached && !ob.sliced) {
           onTargetBreach(ob);
@@ -2641,7 +4087,6 @@ kbd {
       }
     }
 
-    // 5. Update Parallax & Visual FX
     updateParallax(dt, scrollSpeed);
     updateFX(dt);
   }
@@ -2669,7 +4114,6 @@ kbd {
     for (let i = 1; i < player.scarfNodes.length; i++) {
       const prev = player.scarfNodes[i - 1];
       const cur = player.scarfNodes[i];
-      // Wind pushes scarf backward with gentle wave
       cur.x -= scrollSpeed * dt * 0.48;
       cur.y += Math.sin(state.time * 14 + i * 0.9) * 38 * dt;
 
@@ -2762,7 +4206,6 @@ kbd {
   function render() {
     ctx.save();
 
-    // Camera screen shake
     if (state.shakeTime > 0 && state.shakeMag > 0) {
       const sx = (Math.random() - 0.5) * 2 * state.shakeMag;
       const sy = (Math.random() - 0.5) * 2 * state.shakeMag;
@@ -2794,12 +4237,15 @@ kbd {
     const W = PHYSICS.WIDTH;
     const H = PHYSICS.HEIGHT;
 
-    // Dramatic Flash twilight-to-cyber-indigo sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, PHYSICS.GROUND_Y);
     if (state.overdrive) {
       sky.addColorStop(0, '#1a092e');
       sky.addColorStop(0.55, '#4c144a');
       sky.addColorStop(1, '#9e2648');
+    } else if (selectedMode === 'daily') {
+      sky.addColorStop(0, '#0a192f');
+      sky.addColorStop(0.58, '#1b2b52');
+      sky.addColorStop(1, '#543568');
     } else {
       sky.addColorStop(0, '#0f1530');
       sky.addColorStop(0.58, '#281f4d');
@@ -2808,7 +4254,6 @@ kbd {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Giant stylized Flash moon/sun
     const moonX = 720;
     const moonY = 148;
     const halo = ctx.createRadialGradient(moonX, moonY, 35, moonX, moonY, 170);
@@ -2827,7 +4272,6 @@ kbd {
     ctx.strokeStyle = 'rgba(255, 160, 120, 0.5)';
     ctx.stroke();
 
-    // Stylized drifting vector clouds
     ctx.fillStyle = 'rgba(255, 175, 195, 0.14)';
     for (const c of clouds) {
       ctx.beginPath();
@@ -2835,7 +4279,6 @@ kbd {
       ctx.fill();
     }
 
-    // Distant mountain range silhouette
     ctx.fillStyle = '#181836';
     ctx.beginPath();
     ctx.moveTo(0, PHYSICS.GROUND_Y);
@@ -2850,7 +4293,6 @@ kbd {
     ctx.closePath();
     ctx.fill();
 
-    // Parallax Cyber-Pagoda Spires
     for (const p of pagodas) {
       const baseY = PHYSICS.GROUND_Y;
       ctx.fillStyle = '#14142b';
@@ -2858,7 +4300,6 @@ kbd {
       ctx.lineWidth = 2;
       ctx.fillRect(p.x, baseY - p.h, p.w, p.h);
 
-      // Curved pagoda eaves
       for (let t = 0; t < p.tiers; t++) {
         const ey = baseY - p.h + t * 34;
         const ew = p.w + 26 - t * 4;
@@ -2872,14 +4313,12 @@ kbd {
         ctx.fill();
       }
 
-      // Warm lit dojo windows
       ctx.fillStyle = 'rgba(255, 196, 92, 0.58)';
       for (let wy = baseY - p.h + 22; wy < baseY - 24; wy += 24) {
         ctx.fillRect(p.x + p.w * 0.3, wy, p.w * 0.4, 8);
       }
     }
 
-    // Midground Torii Gates
     for (const t of toriis) {
       const s = t.scale;
       const baseY = PHYSICS.GROUND_Y;
@@ -2891,13 +4330,11 @@ kbd {
       ctx.fillRect(22, -125, 12, 125);
       ctx.fillRect(-52, -134, 104, 14);
       ctx.fillRect(-44, -108, 88, 9);
-      // Hanging neon lantern under gate
       ctx.fillStyle = '#ff9d3b';
       ctx.fillRect(-5, -99, 10, 14);
       ctx.restore();
     }
 
-    // Drifting sakura / neon embers
     for (const pt of petals) {
       ctx.save();
       ctx.translate(pt.x, pt.y);
@@ -2909,7 +4346,6 @@ kbd {
       ctx.restore();
     }
 
-    // Anime speed lines during high combo / overdrive!
     if (state.combo >= 5 && state.screen === 'playing') {
       const alpha = Math.min(0.28, (state.combo - 4) * 0.03);
       ctx.strokeStyle = state.overdrive
@@ -2931,7 +4367,6 @@ kbd {
     const W = PHYSICS.WIDTH;
     const gy = PHYSICS.GROUND_Y;
 
-    // Main rooftop deck
     const deckGrad = ctx.createLinearGradient(0, gy, 0, PHYSICS.HEIGHT);
     deckGrad.addColorStop(0, '#2a2e4a');
     deckGrad.addColorStop(0.22, '#1a1d33');
@@ -2939,18 +4374,15 @@ kbd {
     ctx.fillStyle = deckGrad;
     ctx.fillRect(0, gy, W, PHYSICS.HEIGHT - gy);
 
-    // Bold Flash ink top beam
     ctx.fillStyle = '#3b4269';
     ctx.fillRect(0, gy, W, 12);
 
-    // Neon rim accent
     const blade = getActiveBladeTheme();
     ctx.fillStyle = blade.main;
     ctx.globalAlpha = 0.55;
     ctx.fillRect(0, gy, W, 3);
     ctx.globalAlpha = 1;
 
-    // Scrolling rooftop tiles / planks
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -2966,7 +4398,6 @@ kbd {
       ctx.lineTo(x - 14, gy + 12);
       ctx.stroke();
 
-      // Wooden support pillar blocks below deck
       ctx.fillStyle = '#131629';
       ctx.fillRect(x + 12, gy + 14, 18, PHYSICS.HEIGHT - gy - 14);
       ctx.strokeRect(x + 12, gy + 14, 18, PHYSICS.HEIGHT - gy - 14);
@@ -2994,16 +4425,21 @@ kbd {
       ctx.fillText(z.label, 12, z.y - 4);
     }
 
-    // Player 360° slash radius preview circle
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.32)';
+    const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.34)';
     ctx.beginPath();
-    ctx.arc(player.x, player.y - PHYSICS.PLAYER_CENTER_OFFSET, PHYSICS.SLASH_RADIUS, 0, Math.PI * 2);
+    ctx.arc(player.x, py, PHYSICS.SLASH_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner Perfect Slash 2x sweet-spot ring!
+    ctx.strokeStyle = 'rgba(255, 225, 77, 0.45)';
+    ctx.beginPath();
+    ctx.arc(player.x, py, PHYSICS.PERFECT_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
   function drawClusterHints() {
-    // Group obstacles sharing a groupTag and draw a crisp dotted multi-slice ring
     const groups = new Map();
     for (const ob of obstacles) {
       if (ob.groupTag && !ob.sliced) {
@@ -3037,7 +4473,6 @@ kbd {
     c.strokeStyle = '#090b12';
 
     if (isBomb) {
-      // Menacing spiked crimson EMP Mine
       const spikes = 8;
       c.fillStyle = '#1f1624';
       c.beginPath();
@@ -3053,21 +4488,18 @@ kbd {
       c.fill();
       c.stroke();
 
-      // Inner dark iron sphere
       c.fillStyle = '#2d1c30';
       c.beginPath();
       c.arc(0, 0, radius - 2, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
-      // Pulsing danger core
       const pulse = 0.72 + Math.sin(state.time * 16) * 0.28;
       c.fillStyle = `rgba(255, 42, 77, ${pulse})`;
       c.beginPath();
       c.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
       c.fill();
 
-      // Crisp X warning glyph
       c.strokeStyle = '#ffffff';
       c.lineWidth = 3;
       const s = 6;
@@ -3079,25 +4511,21 @@ kbd {
     }
 
     if (archetype === 'bamboo') {
-      // Glowing emerald cyber-bamboo capsule
       c.fillStyle = color;
       c.beginPath();
       c.roundRect(-radius * 0.85, -radius * 0.92, radius * 1.7, radius * 1.84, 9);
       c.fill();
       c.stroke();
 
-      // Bamboo center ring
       c.fillStyle = rim;
       c.fillRect(-radius * 0.85, -4, radius * 1.7, 8);
       c.strokeRect(-radius * 0.85, -4, radius * 1.7, 8);
 
-      // Gloss highlight
       c.fillStyle = core;
       c.globalAlpha = 0.75;
       c.fillRect(-radius * 0.55, -radius * 0.7, 6, radius * 1.4);
       c.globalAlpha = 1;
     } else if (archetype === 'lantern') {
-      // Ornate amber cyber lantern (hexagon)
       c.fillStyle = color;
       c.beginPath();
       for (let i = 0; i < 6; i++) {
@@ -3111,18 +4539,15 @@ kbd {
       c.fill();
       c.stroke();
 
-      // Inner warm glow
       c.fillStyle = core;
       c.beginPath();
       c.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
       c.fill();
 
-      // Top/bottom cap bands
       c.fillStyle = rim;
       c.fillRect(-radius * 0.55, -radius - 2, radius * 1.1, 6);
       c.fillRect(-radius * 0.55, radius - 4, radius * 1.1, 6);
     } else if (archetype === 'melon') {
-      // Fruit Ninja tribute: neon cyber-melon!
       c.fillStyle = rim;
       c.beginPath();
       c.arc(0, 0, radius, 0, Math.PI * 2);
@@ -3134,7 +4559,6 @@ kbd {
       c.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
       c.fill();
 
-      // Inner starburst + seeds
       c.fillStyle = core;
       c.beginPath();
       c.arc(-radius * 0.22, -radius * 0.22, radius * 0.24, 0, Math.PI * 2);
@@ -3148,7 +4572,6 @@ kbd {
         c.fill();
       }
     } else {
-      // Armored techno-shuriken core
       c.fillStyle = color;
       c.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -3177,11 +4600,13 @@ kbd {
   }
 
   function drawObstacles() {
+    const px = player.x;
+    const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
+
     for (const ob of obstacles) {
       ctx.save();
       ctx.translate(ob.x, ob.y);
 
-      // Subtle glow halo so targets pop crisply against the background
       if (ob.kind === 'bomb') {
         const pulse = 1 + Math.sin(state.time * 14) * 0.14;
         ctx.strokeStyle = 'rgba(255, 42, 77, 0.55)';
@@ -3190,8 +4615,18 @@ kbd {
         ctx.arc(0, 0, (ob.radius + 11) * pulse, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        ctx.fillStyle = ob.color;
-        ctx.globalAlpha = 0.16;
+        // Golden sweet-spot glint when inside the 2x PERFECT SLASH zone!
+        const dist = Math.hypot(ob.x - px, ob.y - py);
+        const inPerfectZone = state.screen === 'playing' && dist <= PHYSICS.PERFECT_RADIUS + ob.radius * 0.45;
+        if (inPerfectZone) {
+          ctx.strokeStyle = '#ffe14d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, ob.radius + 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = inPerfectZone ? '#ffe14d' : ob.color;
+        ctx.globalAlpha = inPerfectZone ? 0.30 : 0.16;
         ctx.beginPath();
         ctx.arc(0, 0, ob.radius + 9, 0, Math.PI * 2);
         ctx.fill();
@@ -3202,7 +4637,6 @@ kbd {
       drawObstacleBody(ctx, ob.archetype, ob.radius, ob.color, ob.rim, ob.core, ob.kind === 'bomb');
       ctx.restore();
 
-      // Optional reachability debug tag
       if (state.debugArcs && ob.kind === 'target') {
         const j = requiredJumpsForY(ob.y);
         const tag = j === 0 ? 'LOW' : j === 1 ? 'JUMP' : '2× JUMP';
@@ -3223,20 +4657,15 @@ kbd {
       ctx.translate(h.x, h.y);
       ctx.rotate(h.rot);
 
-      // Clip cleanly along the laser slice plane!
       ctx.save();
       ctx.beginPath();
       const clipSize = h.radius + 14;
-      if (h.side > 0) {
-        ctx.rect(-clipSize, 0, clipSize * 2, clipSize);
-      } else {
-        ctx.rect(-clipSize, -clipSize, clipSize * 2, clipSize);
-      }
+      if (h.side > 0) ctx.rect(-clipSize, 0, clipSize * 2, clipSize);
+      else ctx.rect(-clipSize, -clipSize, clipSize * 2, clipSize);
       ctx.clip();
       drawObstacleBody(ctx, h.archetype, h.radius, h.color, h.rim, h.core, false);
       ctx.restore();
 
-      // Glowing molten laser-cut seam!
       ctx.strokeStyle = h.cutColor;
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -3273,7 +4702,6 @@ kbd {
     const blinkHide = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0;
     if (blinkHide) return;
 
-    // Ground shadow
     const heightAboveGround = Math.max(0, PHYSICS.GROUND_Y - player.y);
     const shadowScale = Math.max(0.28, 1 - heightAboveGround / 360);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
@@ -3281,12 +4709,10 @@ kbd {
     ctx.ellipse(player.x, PHYSICS.GROUND_Y + 2, 22 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flowing Crimson Scarf (drawn behind torso)
     if (player.scarfNodes.length > 1) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      // Ink outline
       ctx.strokeStyle = '#090b12';
       ctx.lineWidth = 11;
       ctx.beginPath();
@@ -3295,7 +4721,6 @@ kbd {
         ctx.lineTo(player.scarfNodes[i].x, player.scarfNodes[i].y);
       }
       ctx.stroke();
-      // Vibrant crimson fabric
       ctx.strokeStyle = state.overdrive ? '#ffe14d' : '#ff3355';
       ctx.lineWidth = 6.5;
       ctx.stroke();
@@ -3305,7 +4730,6 @@ kbd {
     ctx.save();
     ctx.translate(player.x, player.y - PHYSICS.PLAYER_CENTER_OFFSET);
 
-    // Character tilt/spin based on state
     if (player.slashTimer > 0) {
       const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE;
       ctx.rotate(progress * Math.PI * 2);
@@ -3314,10 +4738,9 @@ kbd {
     } else if (!player.onGround) {
       ctx.rotate(Math.max(-0.32, Math.min(0.32, player.vy * 0.0005)));
     } else {
-      ctx.rotate(0.14); // dynamic ninja run lean
+      ctx.rotate(0.14);
     }
 
-    // Variable-jump boost thruster glow underfoot while holding Jump during ascent!
     if (!player.onGround && player.isHoldingJump && player.vy < 0 && player.jumpHoldTimer < player.maxHoldForCurrentJump) {
       ctx.save();
       ctx.fillStyle = blade.main;
@@ -3331,7 +4754,6 @@ kbd {
       ctx.restore();
     }
 
-    // Subtle double-jump energy orb orbiting waist when air-jump is ready
     if (player.jumpsUsed < 2 && state.screen === 'playing') {
       const ox = Math.cos(state.time * 7) * 24;
       const oy = 10 + Math.sin(state.time * 7) * 5;
@@ -3347,32 +4769,22 @@ kbd {
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
 
-    // Animated legs
     const stride = player.onGround ? Math.sin(player.runCycle * 2) * 11 : 6;
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 9;
-    // Back leg
     ctx.beginPath();
-    ctx.moveTo(-2, 10);
-    ctx.lineTo(-stride - 4, 24);
-    ctx.stroke();
-    // Front leg
-    ctx.beginPath();
-    ctx.moveTo(2, 10);
-    ctx.lineTo(stride + 5, 24);
+    ctx.moveTo(-2, 10); ctx.lineTo(-stride - 4, 24);
+    ctx.moveTo(2, 10);  ctx.lineTo(stride + 5, 24);
     ctx.stroke();
 
     ctx.strokeStyle = '#252d4a';
     ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(-2, 10);
-    ctx.lineTo(-stride - 4, 24);
-    ctx.moveTo(2, 10);
-    ctx.lineTo(stride + 5, 24);
+    ctx.moveTo(-2, 10); ctx.lineTo(-stride - 4, 24);
+    ctx.moveTo(2, 10);  ctx.lineTo(stride + 5, 24);
     ctx.stroke();
 
-    // Torso / Haori coat
     ctx.fillStyle = '#1b2238';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
@@ -3385,26 +4797,22 @@ kbd {
     ctx.fill();
     ctx.stroke();
 
-    // Sash belt
     ctx.fillStyle = state.overdrive ? '#ffe14d' : '#ff3355';
     ctx.fillRect(-12, 2, 25, 6);
     ctx.strokeRect(-12, 2, 25, 6);
 
-    // Head
     ctx.fillStyle = '#14192b';
     ctx.beginPath();
     ctx.arc(1, -16, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glowing Cyber-Visor Eye Slit
     ctx.fillStyle = blade.main;
     ctx.shadowColor = blade.glow;
     ctx.shadowBlur = 8;
     ctx.fillRect(3, -18, 7, 3.2);
     ctx.shadowBlur = 0;
 
-    // Iconic Conical Ronin Kasa Hat!
     ctx.fillStyle = '#d9b56c';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
@@ -3417,7 +4825,6 @@ kbd {
     ctx.fill();
     ctx.stroke();
 
-    // Hat trim band
     ctx.strokeStyle = state.overdrive ? '#ffe14d' : '#ff3355';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -3425,25 +4832,21 @@ kbd {
     ctx.lineTo(16, -22);
     ctx.stroke();
 
-    // Held Laser Katana (when not in full 360 spin blur)
     if (player.slashTimer <= 0) {
       ctx.save();
       ctx.translate(6, 2);
       const bladeAngle = player.onGround ? -0.42 : (player.vy < 0 ? -1.05 : 0.35);
       ctx.rotate(bladeAngle);
 
-      // Hilt
       ctx.fillStyle = '#2c3554';
       ctx.strokeStyle = '#090b12';
       ctx.lineWidth = 2.5;
       ctx.fillRect(-10, -3, 12, 6);
       ctx.strokeRect(-10, -3, 12, 6);
 
-      // Tsuba guard
       ctx.fillStyle = '#ffd54f';
       ctx.fillRect(1, -6, 3.5, 12);
 
-      // Glowing Plasma Laser Blade!
       ctx.shadowColor = blade.glow;
       ctx.shadowBlur = 16;
       ctx.strokeStyle = blade.main;
@@ -3471,13 +4874,12 @@ kbd {
     const blade = getActiveBladeTheme();
     const px = player.x;
     const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
-    const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE; // 0 -> 1
+    const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE;
     const r = PHYSICS.SLASH_RADIUS;
 
     ctx.save();
     ctx.translate(px, py);
 
-    // Subtle plasma fill disc
     const discGrad = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r);
     discGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
     discGrad.addColorStop(0.72, blade.trail);
@@ -3488,7 +4890,6 @@ kbd {
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sweeping 360° Blazing Plasma Crescent Ribbon!
     const headAngle = player.slashAngleStart + progress * Math.PI * 2.55;
     const tailLen = Math.PI * 1.65;
     const segments = 26;
@@ -3502,7 +4903,6 @@ kbd {
       const a0 = headAngle - tailLen * (1 - t0);
       const a1 = headAngle - tailLen * (1 - t1);
 
-      // Outer colored laser ribbon
       ctx.strokeStyle = blade.main;
       ctx.globalAlpha = t1 * (1 - progress * 0.45);
       ctx.lineWidth = 4 + t1 * 18;
@@ -3511,7 +4911,6 @@ kbd {
       ctx.arc(0, 0, r - 6, a0, a1);
       ctx.stroke();
 
-      // White-hot inner edge
       ctx.strokeStyle = blade.core;
       ctx.globalAlpha = t1 * (1 - progress * 0.35);
       ctx.lineWidth = 1.5 + t1 * 7;
@@ -3520,7 +4919,6 @@ kbd {
       ctx.stroke();
     }
 
-    // Extended laser sword tip at the leading edge of the 360° spin!
     ctx.globalAlpha = 1 - progress * 0.3;
     ctx.strokeStyle = blade.main;
     ctx.lineWidth = 8;
@@ -3547,11 +4945,8 @@ kbd {
       ctx.strokeStyle = s.color;
       ctx.lineWidth = s.lineWidth;
       ctx.beginPath();
-      if (s.flatY) {
-        ctx.ellipse(s.x, s.y, s.radius, s.radius * 0.34, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-      }
+      if (s.flatY) ctx.ellipse(s.x, s.y, s.radius, s.radius * 0.34, 0, 0, Math.PI * 2);
+      else ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -3613,13 +5008,13 @@ kbd {
   // ==========================================================================
   let lastFrameTime = performance.now();
   let accumulator = 0;
-  const FIXED_DT = 1 / 120; // 120Hz internal physics = identical jump heights on 60/120/144Hz monitors!
+  const FIXED_DT = 1 / 120;
 
   function loop(now) {
     const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    if (state.screen === 'playing') {
+    if (state.screen === 'playing' && !hubState.open) {
       accumulator += rawDt;
       while (accumulator >= FIXED_DT) {
         updatePlaying(FIXED_DT);
@@ -3628,7 +5023,6 @@ kbd {
     } else if (state.screen === 'title') {
       updateTitleDemo(rawDt);
     } else {
-      // Gently finish visual fades on game over
       if (state.gameOverLockout > 0) {
         state.gameOverLockout = Math.max(0, state.gameOverLockout - rawDt);
       }
@@ -3640,6 +5034,7 @@ kbd {
   }
 
   syncPickerUI();
+  checkInviteUrlOnBoot();
   requestAnimationFrame(loop);
 })();
 
