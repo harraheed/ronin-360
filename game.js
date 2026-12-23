@@ -1,6 +1,6 @@
 /* ============================================================================
- * RONIN 360 — Core Flash-Style Arcade Engine
- * Fruit Ninja × Flappy Bird × Laser-Blade Ronin
+ * RONIN 360 v2 — Flash Arcade Engine + Mobile Multi-Touch + Competitive Online
+ * Fruit Ninja × Flappy Bird × Laser-Blade Ronin × Nearby Top 10 & Leagues
  * ============================================================================ */
 (function () {
   'use strict';
@@ -11,8 +11,17 @@
     MODES,
     ReachableSpawner,
     requiredJumpsForY,
+    getTodaySeedKey,
   } = window.RoninReachability;
   const Audio = window.RoninAudio;
+  const Online = window.RoninOnline;
+
+  // Register PWA Service Worker when served over http(s)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 
   // Blade color palettes
   const BLADE_THEMES = {
@@ -27,7 +36,6 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
-  // Polyfill roundRect for maximum browser compatibility
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
       const rad = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -42,9 +50,14 @@
   }
 
   const ui = {
+    stageFrame: document.getElementById('stageFrame'),
     hud: document.getElementById('hud'),
+    hudModeBadge: document.getElementById('hudModeBadge'),
     controlsStrip: document.getElementById('controlsStrip'),
-    touchControls: document.getElementById('touchControls'),
+    splitTouch: document.getElementById('splitTouch'),
+    touchZoneLeft: document.getElementById('touchZoneLeft'),
+    touchZoneRight: document.getElementById('touchZoneRight'),
+    rivalToast: document.getElementById('rivalToast'),
     livesBox: document.getElementById('livesBox'),
     pipGround: document.getElementById('pipGround'),
     pipDouble: document.getElementById('pipDouble'),
@@ -55,35 +68,76 @@
     titleOverlay: document.getElementById('titleOverlay'),
     pauseOverlay: document.getElementById('pauseOverlay'),
     gameOverOverlay: document.getElementById('gameOverOverlay'),
+    hubOverlay: document.getElementById('hubOverlay'),
+    inputHandle: document.getElementById('inputHandle'),
+    activeLeaguePill: document.getElementById('activeLeaguePill'),
+    activeLeagueText: document.getElementById('activeLeagueText'),
+    btnClearLeague: document.getElementById('btnClearLeague'),
     titleBest: document.getElementById('titleBest'),
     titleBestCombo: document.getElementById('titleBestCombo'),
+    dailySeedLabel: document.getElementById('dailySeedLabel'),
     goScore: document.getElementById('goScore'),
     goBest: document.getElementById('goBest'),
     goSliced: document.getElementById('goSliced'),
     goCombo: document.getElementById('goCombo'),
+    goSyncStatus: document.getElementById('goSyncStatus'),
     gameOverReason: document.getElementById('gameOverReason'),
     newRecordBanner: document.getElementById('newRecordBanner'),
     chkDebugArcs: document.getElementById('chkDebugArcs'),
+    btnFullscreen: document.getElementById('btnFullscreen'),
     btnMusic: document.getElementById('btnMusic'),
     btnSound: document.getElementById('btnSound'),
     btnPause: document.getElementById('btnPause'),
     btnStart: document.getElementById('btnStart'),
+    btnOpenHub: document.getElementById('btnOpenHub'),
+    btnCloseHub: document.getElementById('btnCloseHub'),
+    btnOverBoards: document.getElementById('btnOverBoards'),
     btnResume: document.getElementById('btnResume'),
     btnRestartPause: document.getElementById('btnRestartPause'),
     btnMenuPause: document.getElementById('btnMenuPause'),
     btnRetry: document.getElementById('btnRetry'),
     btnMenuOver: document.getElementById('btnMenuOver'),
-    touchJump: document.getElementById('touchJump'),
-    touchSlash: document.getElementById('touchSlash'),
     bladeSwatches: document.getElementById('bladeSwatches'),
     modePills: document.getElementById('modePills'),
+
+    // Competitive Hub UI
+    hubTabs: document.getElementById('hubTabs'),
+    hubModeFilterRow: document.getElementById('hubModeFilterRow'),
+    hubModeFilter: document.getElementById('hubModeFilter'),
+    btnRefreshGps: document.getElementById('btnRefreshGps'),
+    panelLeaderboard: document.getElementById('panelLeaderboard'),
+    panelLeagues: document.getElementById('panelLeagues'),
+    boardStatus: document.getElementById('boardStatus'),
+    boardList: document.getElementById('boardList'),
+    nearbyPrivacyNote: document.getElementById('nearbyPrivacyNote'),
+    inputLeagueName: document.getElementById('inputLeagueName'),
+    selectLeagueMode: document.getElementById('selectLeagueMode'),
+    chkLeagueWeekly: document.getElementById('chkLeagueWeekly'),
+    btnCreateLeague: document.getElementById('btnCreateLeague'),
+    inputLeagueCode: document.getElementById('inputLeagueCode'),
+    btnJoinLeague: document.getElementById('btnJoinLeague'),
+    leagueMsg: document.getElementById('leagueMsg'),
+    myLeaguesBar: document.getElementById('myLeaguesBar'),
+    leagueDetail: document.getElementById('leagueDetail'),
+    leagueDetailName: document.getElementById('leagueDetailName'),
+    leagueDetailMeta: document.getElementById('leagueDetailMeta'),
+    btnCopyLeagueLink: document.getElementById('btnCopyLeagueLink'),
+    btnPlayLeague: document.getElementById('btnPlayLeague'),
+    leagueBoardList: document.getElementById('leagueBoardList'),
   };
 
+  // Safe haptic helper for mobile devices
+  function vibrate(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
   // Storage helpers
-  const STORE_KEY = 'ronin360_save_v1';
+  const STORE_KEY = 'ronin360_save_v2';
   function loadSave() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem('ronin360_save_v1');
       if (raw) return JSON.parse(raw);
     } catch (_) {}
     return { bestScore: 0, bestCombo: 0, blade: 'cyan', mode: 'arcade' };
@@ -98,14 +152,26 @@
   let selectedBlade = BLADE_THEMES[save.blade] ? save.blade : 'cyan';
   let selectedMode = MODES[save.mode] ? save.mode : 'arcade';
 
+  // Competitive Hub state
+  const hubState = {
+    open: false,
+    returnScreen: 'title',
+    activeTab: 'nearby',    // 'nearby' | 'leagues' | 'daily' | 'global'
+    boardMode: 'arcade',    // 'arcade' | 'daily' | 'master'
+    selectedLeague: null,   // { code, name, mode, ... }
+  };
+
   // Game State
   const state = {
     screen: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
     time: 0,
+    runStartPerf: 0,
+    runDurationMs: 0,
     score: 0,
     combo: 0,
     maxCombo: 0,
     slicedCount: 0,
+    perfectCount: 0,
     lives: 3,
     maxLives: 3,
     hitstop: 0,
@@ -118,6 +184,9 @@
     overdrive: false,
     lastDeathReason: 'BLADE SHATTERED',
     gameOverLockout: 0,
+    rivalsQueue: [],
+    rivalToastTimer: 0,
+    touchHintTimer: 0,
   };
 
   let spawner = new ReachableSpawner(selectedMode);
@@ -132,21 +201,19 @@
     jumpBufferTimer: 0,
     slashBufferTimer: 0,
 
-    // Jump & double jump mechanics
-    jumpsUsed: 0,        // 0 = on ground, 1 = used single jump, 2 = used double jump
+    jumpsUsed: 0,
     isHoldingJump: false,
     jumpHoldTimer: 0,
     maxHoldForCurrentJump: PHYSICS.MAX_JUMP_HOLD,
-    doubleJumpSpin: 0,   // visual somersault angle
+    doubleJumpSpin: 0,
 
-    // 360° laser slash state
-    slashTimer: 0,       // > 0 while active hitbox
-    slashCooldown: 0,    // > 0 until next slash allowed
+    slashTimer: 0,
+    slashCooldown: 0,
     slashHitsThisSwing: 0,
+    slashActiveFlag: false,
     slashId: 0,
     slashAngleStart: 0,
 
-    // Invulnerability & animation
     invulnTimer: 0,
     runCycle: 0,
     scarfNodes: [],
@@ -156,14 +223,10 @@
   function resetScarf() {
     player.scarfNodes = [];
     for (let i = 0; i < 8; i++) {
-      player.scarfNodes.push({
-        x: player.x - i * 8,
-        y: player.y - 36,
-      });
+      player.scarfNodes.push({ x: player.x - i * 8, y: player.y - 36 });
     }
   }
 
-  // World entities
   let obstacles = [];
   let slicedHalves = [];
   let particles = [];
@@ -171,7 +234,6 @@
   let popups = [];
   let petals = [];
 
-  // Parallax decorative layers
   const clouds = Array.from({ length: 6 }, (_, i) => ({
     x: i * 190 + Math.random() * 80,
     y: 48 + Math.random() * 120,
@@ -194,7 +256,6 @@
 
   let groundScroll = 0;
 
-  // Initialize drifting cherry blossom / neon ember petals
   function initPetals() {
     petals = Array.from({ length: 22 }, () => ({
       x: Math.random() * PHYSICS.WIDTH,
@@ -211,14 +272,19 @@
   resetScarf();
 
   // ==========================================================================
-  // INPUT HANDLING (Keyboard, Mouse, Touch)
+  // INPUT HANDLING (Keyboard, Mouse, Multi-Touch Split Screen)
   // ==========================================================================
   const JUMP_KEYS = new Set(['Space', 'KeyW', 'ArrowUp']);
   const SLASH_KEYS = new Set(['KeyJ', 'KeyX', 'KeyZ', 'KeyK', 'KeyF', 'ShiftLeft', 'ShiftRight', 'Enter']);
 
+  function isTypingInInput() {
+    const el = document.activeElement;
+    return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+  }
+
   function onJumpPress() {
     Audio.unlock();
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     player.isHoldingJump = true;
     player.jumpBufferTimer = PHYSICS.JUMP_BUFFER;
     tryExecuteJump();
@@ -230,13 +296,12 @@
 
   function onSlashPress() {
     Audio.unlock();
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     player.slashBufferTimer = 0.09;
     tryExecuteSlash();
   }
 
   function tryExecuteJump() {
-    // Ground / Coyote Jump
     if (player.onGround || player.coyoteTimer > 0) {
       player.vy = PHYSICS.JUMP_VEL;
       player.onGround = false;
@@ -248,22 +313,23 @@
       player.doubleJumpSpin = 0;
 
       Audio.playJump(false);
+      vibrate(8);
       spawnDustBurst(player.x, PHYSICS.GROUND_Y, 9, '#d8e4ff');
       updateJumpPips();
       return true;
     }
 
-    // Mid-Air Double Jump!
     if (player.jumpsUsed === 1) {
       player.vy = PHYSICS.DOUBLE_JUMP_VEL;
       player.jumpBufferTimer = 0;
       player.jumpsUsed = 2;
       player.jumpHoldTimer = 0;
       player.maxHoldForCurrentJump = PHYSICS.MAX_DJ_HOLD;
-      player.doubleJumpSpin = Math.PI * 2; // trigger crisp 360 somersault
+      player.doubleJumpSpin = Math.PI * 2;
 
       const blade = getActiveBladeTheme();
       Audio.playJump(true);
+      vibrate(14);
       shockwaves.push({
         x: player.x,
         y: player.y - 6,
@@ -288,10 +354,10 @@
     player.slashCooldown = PHYSICS.SLASH_COOLDOWN;
     player.slashBufferTimer = 0;
     player.slashHitsThisSwing = 0;
+    player.slashActiveFlag = true;
     player.slashId++;
     player.slashAngleStart = Math.random() * Math.PI * 0.4;
 
-    // Mid-air micro-stall makes aerial 360 slicing feel super crisp & forgiving
     if (!player.onGround && player.vy > PHYSICS.SLASH_AIR_STALL_VY) {
       player.vy = PHYSICS.SLASH_AIR_STALL_VY;
     }
@@ -309,24 +375,29 @@
       flatY: false,
     });
 
-    // Check immediate hits on press frame
     checkSlashCollisions();
     return true;
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || isTypingInInput()) return;
 
-    if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (e.code === 'Escape') {
+      if (hubState.open) { closeHub(); return; }
       if (state.screen === 'playing') pauseGame();
       else if (state.screen === 'paused') resumeGame();
       return;
     }
 
-    if (e.code === 'KeyM') {
-      toggleMusic();
+    if (hubState.open) return;
+
+    if (e.code === 'KeyP') {
+      if (state.screen === 'playing') pauseGame();
+      else if (state.screen === 'paused') resumeGame();
       return;
     }
+
+    if (e.code === 'KeyM') { toggleMusic(); return; }
 
     if (e.code === 'KeyD') {
       state.debugArcs = !state.debugArcs;
@@ -361,15 +432,13 @@
   });
 
   window.addEventListener('keyup', (e) => {
-    if (JUMP_KEYS.has(e.code)) {
-      onJumpRelease();
-    }
+    if (JUMP_KEYS.has(e.code)) onJumpRelease();
   });
 
-  // Mouse controls on canvas: Left-click = Jump (holdable), Right-click = 360° Slash
+  // Desktop mouse controls
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', (e) => {
-    if (state.screen !== 'playing') return;
+    if (state.screen !== 'playing' || hubState.open) return;
     if (e.button === 0) onJumpPress();
     else if (e.button === 2) onSlashPress();
   });
@@ -377,19 +446,41 @@
     if (e.button === 0) onJumpRelease();
   });
 
-  // Touch buttons
-  ui.touchJump.addEventListener('pointerdown', (e) => {
+  // Mobile Split-Screen Multi-Touch Zones (independent left/right thumb tracking!)
+  let activeJumpPointerId = null;
+
+  ui.touchZoneLeft.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    activeJumpPointerId = e.pointerId;
+    ui.touchZoneLeft.classList.add('pressed-left');
     onJumpPress();
   });
-  ui.touchJump.addEventListener('pointerup', (e) => {
+  const endLeftTouch = (e) => {
+    if (activeJumpPointerId === e.pointerId || activeJumpPointerId === null) {
+      activeJumpPointerId = null;
+      ui.touchZoneLeft.classList.remove('pressed-left');
+      onJumpRelease();
+    }
+  };
+  ui.touchZoneLeft.addEventListener('pointerup', endLeftTouch);
+  ui.touchZoneLeft.addEventListener('pointercancel', endLeftTouch);
+  ui.touchZoneLeft.addEventListener('pointerleave', endLeftTouch);
+
+  ui.touchZoneRight.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    onJumpRelease();
-  });
-  ui.touchJump.addEventListener('pointercancel', onJumpRelease);
-  ui.touchSlash.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
+    ui.touchZoneRight.classList.add('pressed-right');
     onSlashPress();
+    setTimeout(() => ui.touchZoneRight.classList.remove('pressed-right'), 110);
+  });
+
+  // Fullscreen toggle
+  ui.btnFullscreen.addEventListener('click', () => {
+    const target = ui.stageFrame || document.documentElement;
+    if (!document.fullscreenElement) {
+      if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
   });
 
   // UI Button Bindings
@@ -407,6 +498,14 @@
   ui.btnSound.addEventListener('click', toggleSound);
   ui.chkDebugArcs.addEventListener('change', (e) => {
     state.debugArcs = e.target.checked;
+  });
+
+  // Handle input
+  ui.inputHandle.value = Online.getIdentity().handle;
+  ui.inputHandle.addEventListener('change', () => {
+    const clean = Online.setHandle(ui.inputHandle.value);
+    ui.inputHandle.value = clean;
+    Online.syncProfile(selectedBlade).catch(() => {});
   });
 
   // Blade crystal swatches
@@ -430,6 +529,12 @@
     syncPickerUI();
   });
 
+  ui.btnClearLeague.addEventListener('click', () => {
+    Online.setActiveLeague(null);
+    hubState.selectedLeague = null;
+    updateActiveLeaguePill();
+  });
+
   function syncPickerUI() {
     ui.bladeSwatches.querySelectorAll('.swatch').forEach((el) => {
       el.classList.toggle('active', el.dataset.blade === selectedBlade);
@@ -442,6 +547,21 @@
     ui.titleBest.textContent = save.bestScore;
     ui.titleBestCombo.textContent = save.bestCombo;
     ui.bestValue.textContent = save.bestScore;
+    ui.dailySeedLabel.textContent = `Daily Seed: ${getTodaySeedKey()}`;
+    updateActiveLeaguePill();
+  }
+
+  function updateActiveLeaguePill() {
+    const code = Online.getIdentity().activeLeagueCode;
+    if (code) {
+      const name = hubState.selectedLeague && hubState.selectedLeague.code === code
+        ? hubState.selectedLeague.name
+        : code;
+      ui.activeLeagueText.textContent = `⚔ ACTIVE LEAGUE: ${name} (${code})`;
+      ui.activeLeaguePill.classList.remove('hidden');
+    } else {
+      ui.activeLeaguePill.classList.add('hidden');
+    }
   }
 
   function toggleMusic() {
@@ -460,18 +580,350 @@
   }
 
   // ==========================================================================
+  // COMPETITIVE HUB (Nearby Top 10, Global, Daily, Custom Leagues)
+  // ==========================================================================
+  ui.btnOpenHub.addEventListener('click', () => openHub('nearby'));
+  ui.btnOverBoards.addEventListener('click', () => {
+    const prefTab = Online.getIdentity().activeLeagueCode ? 'leagues' : (selectedMode === 'daily' ? 'daily' : 'nearby');
+    openHub(prefTab);
+  });
+  ui.btnCloseHub.addEventListener('click', closeHub);
+
+  ui.hubTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('.hub-tab');
+    if (!tab) return;
+    setHubTab(tab.dataset.tab);
+  });
+
+  ui.hubModeFilter.addEventListener('click', (e) => {
+    const pill = e.target.closest('.mini-pill');
+    if (!pill) return;
+    hubState.boardMode = pill.dataset.boardMode;
+    ui.hubModeFilter.querySelectorAll('.mini-pill').forEach((el) => {
+      el.classList.toggle('active', el.dataset.boardMode === hubState.boardMode);
+    });
+    refreshLeaderboardTab();
+  });
+
+  ui.btnRefreshGps.addEventListener('click', async () => {
+    ui.boardStatus.textContent = 'Requesting coarse location (~2.5 km grid)...';
+    try {
+      await Online.ensureCoarseLocation(true);
+      await Online.syncProfile(selectedBlade);
+      await refreshLeaderboardTab();
+    } catch (err) {
+      ui.boardStatus.textContent = `Location unavailable (${err.message}). Using approximate region if available.`;
+    }
+  });
+
+  ui.btnCreateLeague.addEventListener('click', async () => {
+    const name = ui.inputLeagueName.value.trim();
+    if (name.length < 2) {
+      setLeagueMsg('Enter a league name (2+ characters).', true);
+      return;
+    }
+    setLeagueMsg('Creating league...', false);
+    try {
+      const res = await Online.createLeague({
+        name,
+        mode: ui.selectLeagueMode.value,
+        weeklyReset: ui.chkLeagueWeekly.checked,
+        blade: selectedBlade,
+      });
+      ui.inputLeagueName.value = '';
+      setLeagueMsg(`Created "${res.name}" — Code: ${res.code}`, false);
+      await refreshLeaguesTab(res.code);
+    } catch (err) {
+      setLeagueMsg(err.message || 'Could not create league', true);
+    }
+  });
+
+  ui.btnJoinLeague.addEventListener('click', async () => {
+    const code = ui.inputLeagueCode.value.trim().toUpperCase();
+    if (code.length !== 6) {
+      setLeagueMsg('Enter a valid 6-character league code.', true);
+      return;
+    }
+    setLeagueMsg(`Joining ${code}...`, false);
+    try {
+      const res = await Online.joinLeague({ code, blade: selectedBlade });
+      ui.inputLeagueCode.value = '';
+      setLeagueMsg(`Joined "${res.name}" (${res.code})!`, false);
+      await refreshLeaguesTab(res.code);
+    } catch (err) {
+      setLeagueMsg(err.message || 'League not found', true);
+    }
+  });
+
+  ui.btnCopyLeagueLink.addEventListener('click', async () => {
+    if (!hubState.selectedLeague) return;
+    const code = hubState.selectedLeague.code;
+    const url = Online.buildLeagueShareUrl(code);
+    try {
+      if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
+        await navigator.share({
+          title: `Join ${hubState.selectedLeague.name} on RONIN 360°`,
+          text: `Beat my score in ${hubState.selectedLeague.name}! Code: ${code}`,
+          url,
+        });
+        setLeagueMsg('Shared invite!', false);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setLeagueMsg(`Copied invite link (${code})!`, false);
+    } catch (_) {
+      prompt('Copy this league invite link:', url);
+    }
+  });
+
+  ui.btnPlayLeague.addEventListener('click', () => {
+    if (!hubState.selectedLeague) return;
+    const lg = hubState.selectedLeague;
+    Online.setActiveLeague(lg.code);
+    if (MODES[lg.mode]) {
+      selectedMode = lg.mode;
+      save.mode = selectedMode;
+      writeSave(save);
+      syncPickerUI();
+    }
+    closeHub();
+    startGame();
+  });
+
+  function setLeagueMsg(text, isErr) {
+    ui.leagueMsg.textContent = text;
+    ui.leagueMsg.classList.toggle('error', !!isErr);
+  }
+
+  function openHub(initialTab) {
+    hubState.open = true;
+    hubState.returnScreen = state.screen;
+    ui.hubOverlay.classList.remove('hidden');
+    if (selectedMode === 'arcade' || selectedMode === 'daily' || selectedMode === 'master') {
+      hubState.boardMode = selectedMode;
+      ui.hubModeFilter.querySelectorAll('.mini-pill').forEach((el) => {
+        el.classList.toggle('active', el.dataset.boardMode === hubState.boardMode);
+      });
+    }
+    setHubTab(initialTab || 'nearby');
+  }
+
+  function closeHub() {
+    hubState.open = false;
+    ui.hubOverlay.classList.add('hidden');
+    updateActiveLeaguePill();
+  }
+
+  function setHubTab(tabName) {
+    hubState.activeTab = tabName;
+    ui.hubTabs.querySelectorAll('.hub-tab').forEach((el) => {
+      el.classList.toggle('active', el.dataset.tab === tabName);
+    });
+
+    const isLeagues = tabName === 'leagues';
+    const isNearby = tabName === 'nearby';
+    const isDaily = tabName === 'daily';
+
+    ui.panelLeagues.classList.toggle('hidden', !isLeagues);
+    ui.panelLeaderboard.classList.toggle('hidden', isLeagues);
+    ui.hubModeFilterRow.classList.toggle('hidden', isLeagues || isDaily);
+    ui.btnRefreshGps.classList.toggle('hidden', !isNearby);
+    ui.nearbyPrivacyNote.classList.toggle('hidden', !isNearby);
+
+    if (isLeagues) {
+      refreshLeaguesTab(Online.getIdentity().activeLeagueCode);
+    } else {
+      refreshLeaderboardTab();
+    }
+  }
+
+  function renderBoardRows(container, rows, showDistance) {
+    container.innerHTML = '';
+    const myId = Online.getIdentity().playerId;
+
+    if (!rows || rows.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'hub-status';
+      empty.textContent = 'No ranked runs here yet — play a run to claim #1!';
+      container.appendChild(empty);
+      return;
+    }
+
+    rows.forEach((row) => {
+      const div = document.createElement('div');
+      const isMe = row.player_id === myId;
+      div.className = `board-row rank-${row.rank}${isMe ? ' is-me' : ''}`;
+
+      const medal = row.rank === 1 ? '👑' : `#${row.rank}`;
+      const bladeHex = (BLADE_THEMES[row.blade] || BLADE_THEMES.cyan).main;
+      const distText = showDistance && row.distance_km != null
+        ? (row.distance_km <= 3 ? '< 3 km' : `~${row.distance_km} km`)
+        : '';
+      const subParts = [];
+      if (row.city) subParts.push(row.city);
+      if (distText) subParts.push(distText);
+      const subStr = subParts.join(' · ');
+
+      const rankEl = document.createElement('div');
+      rankEl.className = 'board-rank';
+      rankEl.textContent = medal;
+
+      const playerEl = document.createElement('div');
+      playerEl.className = 'board-player';
+      const dot = document.createElement('span');
+      dot.className = 'blade-dot';
+      dot.style.background = bladeHex;
+      const nameWrap = document.createElement('div');
+      nameWrap.style.minWidth = '0';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'board-name';
+      nameEl.textContent = row.handle + (isMe ? ' (YOU)' : '');
+      nameWrap.appendChild(nameEl);
+      if (subStr) {
+        const subEl = document.createElement('div');
+        subEl.className = 'board-sub';
+        subEl.textContent = subStr;
+        nameWrap.appendChild(subEl);
+      }
+      playerEl.appendChild(dot);
+      playerEl.appendChild(nameWrap);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'board-meta';
+      metaEl.textContent = `${row.max_combo || 0}× CMB · ${row.perfects || 0}★`;
+
+      const scoreEl = document.createElement('div');
+      scoreEl.className = 'board-score';
+      scoreEl.textContent = String(row.best_score || 0);
+
+      div.appendChild(rankEl);
+      div.appendChild(playerEl);
+      div.appendChild(metaEl);
+      div.appendChild(scoreEl);
+      container.appendChild(div);
+    });
+  }
+
+  async function refreshLeaderboardTab() {
+    const tab = hubState.activeTab;
+    const mode = tab === 'daily' ? 'daily' : hubState.boardMode;
+    const seedKey = mode === 'daily' ? getTodaySeedKey() : null;
+
+    ui.boardList.innerHTML = '';
+    ui.boardStatus.textContent = 'Fetching live Dojo rankings...';
+
+    try {
+      if (tab === 'nearby') {
+        const res = await Online.getNearbyLeaderboard(mode, seedKey);
+        if (res.needsLocation) {
+          ui.boardStatus.textContent = 'Click "Update Local GPS" above to find the 10 closest players near you!';
+          return;
+        }
+        const locLabel = res.location.city ? `${res.location.city} (~2.5 km grid)` : '~2.5 km local grid';
+        ui.boardStatus.textContent = `10 Closest Ronins to ${locLabel} • ${mode.toUpperCase()}`;
+        renderBoardRows(ui.boardList, res.entries, true);
+      } else {
+        const rows = await Online.getGlobalLeaderboard(mode, seedKey, 25);
+        ui.boardStatus.textContent = tab === 'daily'
+          ? `Today's Daily Seed (${seedKey}) — Everyone faces the exact same waves!`
+          : `Global Top 25 • ${mode.toUpperCase()}`;
+        renderBoardRows(ui.boardList, rows, false);
+      }
+    } catch (err) {
+      ui.boardStatus.textContent = `Offline or unavailable: ${err.message}`;
+    }
+  }
+
+  async function refreshLeaguesTab(selectCode) {
+    ui.myLeaguesBar.innerHTML = '';
+    try {
+      const leagues = await Online.getMyLeagues();
+      if (leagues.length === 0) {
+        ui.myLeaguesBar.innerHTML = '<span class="hub-status">No leagues yet — create one above or enter a friend\'s 6-character code!</span>';
+        ui.leagueDetail.classList.add('hidden');
+        return;
+      }
+
+      const targetCode = selectCode || Online.getIdentity().activeLeagueCode || leagues[0].code;
+      leagues.forEach((lg) => {
+        const btn = document.createElement('button');
+        btn.className = 'league-chip' + (lg.code === targetCode ? ' active' : '');
+        btn.textContent = `${lg.name} (${lg.member_count})`;
+        btn.addEventListener('click', () => loadLeagueDetail(lg.code));
+        ui.myLeaguesBar.appendChild(btn);
+      });
+
+      await loadLeagueDetail(targetCode);
+    } catch (err) {
+      setLeagueMsg(`Could not load leagues: ${err.message}`, true);
+    }
+  }
+
+  async function loadLeagueDetail(code) {
+    Online.setActiveLeague(code);
+    ui.leagueDetail.classList.remove('hidden');
+    ui.leagueBoardList.innerHTML = '<div class="hub-status">Loading league board...</div>';
+
+    try {
+      const data = await Online.getLeagueLeaderboard(code);
+      if (!data || !data.ok) {
+        setLeagueMsg((data && data.error) || 'League not found', true);
+        return;
+      }
+      hubState.selectedLeague = data.league;
+      updateActiveLeaguePill();
+
+      // Highlight selected chip
+      Array.from(ui.myLeaguesBar.children).forEach((el) => {
+        el.classList.toggle('active', el.textContent.startsWith(data.league.name + ' ('));
+      });
+
+      ui.leagueDetailName.textContent = `⚔ ${data.league.name}  [${data.league.code}]`;
+      const cycleText = data.league.weekly_reset
+        ? `Weekly (${data.league.week_key})` + (data.league.prev_champion ? ` • Last Week 👑 ${data.league.prev_champion}` : '')
+        : 'All-Time';
+      ui.leagueDetailMeta.textContent = `${data.league.mode.toUpperCase()} Mode • ${cycleText}`;
+      renderBoardRows(ui.leagueBoardList, data.entries, false);
+    } catch (err) {
+      ui.leagueBoardList.innerHTML = `<div class="hub-status">Error: ${err.message}</div>`;
+    }
+  }
+
+  // Handle ?league=CODE invite links automatically on startup!
+  async function checkInviteUrlOnBoot() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('league');
+      if (code && /^[A-Za-z0-9]{6}$/.test(code.trim())) {
+        const cleanCode = code.trim().toUpperCase();
+        await Online.joinLeague({ code: cleanCode, blade: selectedBlade });
+        setLeagueMsg(`Joined league ${cleanCode} via invite link!`, false);
+        openHub('leagues');
+      } else {
+        // Silently warm up IP fallback location in background so Nearby Top 10 is instant
+        Online.ensureCoarseLocation(false).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  // ==========================================================================
   // GAME LIFECYCLE
   // ==========================================================================
   function startGame() {
     Audio.unlock();
     const cfg = MODES[selectedMode];
-    spawner = new ReachableSpawner(selectedMode);
+    const seedKey = cfg.seeded ? getTodaySeedKey() : null;
+    spawner = new ReachableSpawner(selectedMode, seedKey ? `ronin360-daily-${seedKey}` : null);
+    spawner.seedKey = seedKey;
 
     state.screen = 'playing';
+    state.runStartPerf = performance.now();
+    state.runDurationMs = 0;
     state.score = 0;
     state.combo = 0;
     state.maxCombo = 0;
     state.slicedCount = 0;
+    state.perfectCount = 0;
     state.lives = cfg.lives;
     state.maxLives = cfg.lives;
     state.hitstop = 0;
@@ -481,6 +933,8 @@
     state.breachFlash = 0;
     state.overdrive = false;
     state.lastDeathReason = 'BLADE SHATTERED';
+    state.rivalToastTimer = 0;
+    state.touchHintTimer = 4.2;
 
     player.y = PHYSICS.GROUND_Y;
     player.vy = 0;
@@ -495,6 +949,7 @@
     player.slashTimer = 0;
     player.slashCooldown = 0;
     player.slashHitsThisSwing = 0;
+    player.slashActiveFlag = false;
     player.invulnTimer = 0;
     player.afterimages = [];
     resetScarf();
@@ -508,13 +963,24 @@
     ui.titleOverlay.classList.add('hidden');
     ui.pauseOverlay.classList.add('hidden');
     ui.gameOverOverlay.classList.add('hidden');
+    ui.hubOverlay.classList.add('hidden');
+    hubState.open = false;
+
     ui.hud.classList.remove('hidden');
+    ui.hudModeBadge.textContent = selectedMode === 'daily' ? 'DAILY ★' : selectedMode.toUpperCase();
     ui.controlsStrip.classList.remove('hidden');
-    ui.touchControls.classList.remove('hidden');
+    ui.splitTouch.classList.remove('hidden', 'faded');
+    ui.rivalToast.classList.add('hidden');
 
     renderLivesUI();
     updateScoreUI();
     updateJumpPips();
+
+    // Load rival ladder for live mid-run "▲ PASSED RIVAL!" popups
+    state.rivalsQueue = [];
+    Online.loadRivalsForRun(selectedMode, seedKey).then((list) => {
+      state.rivalsQueue = list.filter((r) => r.best_score > state.score);
+    });
 
     if (Audio.musicEnabled) Audio.startMusic();
   }
@@ -536,7 +1002,8 @@
     Audio.stopMusic();
     ui.hud.classList.add('hidden');
     ui.controlsStrip.classList.add('hidden');
-    ui.touchControls.classList.add('hidden');
+    ui.splitTouch.classList.add('hidden');
+    ui.rivalToast.classList.add('hidden');
     ui.pauseOverlay.classList.add('hidden');
     ui.gameOverOverlay.classList.add('hidden');
     ui.titleOverlay.classList.remove('hidden');
@@ -547,7 +1014,10 @@
     state.screen = 'gameover';
     state.lastDeathReason = reason || 'HONOR FALLEN';
     state.gameOverLockout = 0.48;
+    state.runDurationMs = Math.max(1000, Math.round(performance.now() - state.runStartPerf));
     Audio.stopMusic();
+    ui.splitTouch.classList.add('hidden');
+    ui.rivalToast.classList.add('hidden');
 
     let isNewRecord = false;
     if (state.score > save.bestScore) {
@@ -562,16 +1032,42 @@
     ui.gameOverReason.textContent = state.lastDeathReason;
     ui.goScore.textContent = state.score;
     ui.goBest.textContent = save.bestScore;
-    ui.goSliced.textContent = state.slicedCount;
+    ui.goSliced.textContent = `${state.slicedCount} / ${state.perfectCount}★`;
     ui.goCombo.textContent = state.maxCombo;
     ui.newRecordBanner.classList.toggle('hidden', !isNewRecord);
     ui.bestValue.textContent = save.bestScore;
-
     ui.gameOverOverlay.classList.remove('hidden');
+
+    // Submit score to Supabase Dojo Cloud automatically!
+    if (state.score > 0) {
+      ui.goSyncStatus.textContent = 'Syncing score to Nearby Top 10 & Leagues...';
+      Online.submitRun({
+        blade: selectedBlade,
+        mode: selectedMode,
+        score: state.score,
+        sliced: state.slicedCount,
+        perfects: state.perfectCount,
+        maxCombo: state.maxCombo,
+        durationMs: state.runDurationMs,
+        seedKey: spawner.seedKey,
+      })
+        .then((res) => {
+          if (res && res.ok) {
+            ui.goSyncStatus.textContent = `✓ Ranked online as ${Online.getIdentity().handle} (Best ${selectedMode.toUpperCase()}: ${res.best_score})`;
+          } else {
+            ui.goSyncStatus.textContent = 'Saved locally.';
+          }
+        })
+        .catch(() => {
+          ui.goSyncStatus.textContent = 'Saved locally (offline — reconnect to rank online).';
+        });
+    } else {
+      ui.goSyncStatus.textContent = 'Slice targets to post an online score!';
+    }
   }
 
   // ==========================================================================
-  // HUD UPDATES
+  // HUD UPDATES & RIVAL POPUPS
   // ==========================================================================
   function renderLivesUI() {
     ui.livesBox.innerHTML = '';
@@ -591,12 +1087,20 @@
       ui.comboText.textContent = state.overdrive
         ? `⚡ OVERDRIVE x${state.combo}`
         : `x${state.combo} COMBO`;
-      // Retrigger pop animation
       ui.comboBadge.style.animation = 'none';
       void ui.comboBadge.offsetWidth;
       ui.comboBadge.style.animation = '';
     } else {
       ui.comboBadge.classList.add('hidden');
+    }
+
+    // Check if we just beat the next rival on the active ladder!
+    while (state.rivalsQueue.length > 0 && state.score > state.rivalsQueue[0].best_score) {
+      const passed = state.rivalsQueue.shift();
+      ui.rivalToast.textContent = `▲ PASSED ${passed.handle} (${passed.best_score})!`;
+      ui.rivalToast.classList.remove('hidden');
+      state.rivalToastTimer = 2.1;
+      Audio.playRivalPassed();
     }
   }
 
@@ -615,7 +1119,7 @@
   }
 
   // ==========================================================================
-  // COMBAT, SLICING & DAMAGE
+  // COMBAT, PERFECT SLASH, WHIFF PENALTY & DAMAGE
   // ==========================================================================
   function triggerShake(mag, duration) {
     state.shakeMag = Math.max(state.shakeMag, mag);
@@ -682,6 +1186,7 @@
     state.flashColor = '#ff2a4d';
     state.flashAlpha = isBomb ? 0.55 : 0.34;
     Audio.playDamage(isBomb);
+    vibrate(isBomb ? [60, 30, 60] : [45, 25, 45]);
 
     spawnSparks(impactX || player.x, impactY || (player.y - 24), '#ff3b5c', isBomb ? 26 : 16, 340);
     spawnPopup(
@@ -708,6 +1213,7 @@
     updateScoreUI();
     triggerShake(6, 0.18);
     Audio.playBreach();
+    vibrate([35, 20, 35]);
     spawnPopup(92, Math.max(85, Math.min(410, ob.y)), 'MISSED! -1 ★', '#ff5b77', 1.0);
 
     if (state.lives <= 0) {
@@ -733,7 +1239,6 @@
       const dist = Math.hypot(dx, dy);
 
       if (ob.kind === 'bomb') {
-        // Slashing an EMP mine detonates it!
         if (dist <= slashR + ob.radius * 0.72) {
           ob.sliced = true;
           shockwaves.push({
@@ -752,22 +1257,23 @@
         continue;
       }
 
-      // Sliceable target! Generous circular 360° blade reach
       if (dist <= slashR + ob.radius * 0.92) {
         ob.sliced = true;
+        // Competitive skill ceiling: inner sweet-spot = 2x PERFECT SLASH!
+        ob.wasPerfect = dist <= PHYSICS.PERFECT_RADIUS + ob.radius * 0.45;
         newSlices.push(ob);
       }
     }
 
     if (newSlices.length === 0) return;
 
-    // Reward snappy combos by capping remaining slash cooldown on hit
     player.slashCooldown = Math.min(player.slashCooldown, PHYSICS.SLASH_ACTIVE * 0.5 + PHYSICS.SLASH_HIT_REFRESH);
 
     const cfg = MODES[selectedMode];
     let swingPoints = 0;
     let avgX = 0;
     let avgY = 0;
+    let anyPerfect = false;
 
     newSlices.forEach((ob) => {
       player.slashHitsThisSwing++;
@@ -777,12 +1283,17 @@
       state.overdrive = state.combo >= 10;
 
       const comboMult = state.combo >= 15 ? 3 : state.combo >= 6 ? 2 : 1;
-      const pts = ob.points * cfg.scoreMult * comboMult;
+      const perfectMult = ob.wasPerfect ? 2 : 1;
+      if (ob.wasPerfect) {
+        state.perfectCount++;
+        anyPerfect = true;
+      }
+
+      const pts = ob.points * cfg.scoreMult * comboMult * perfectMult;
       swingPoints += pts;
       avgX += ob.x;
       avgY += ob.y;
 
-      // Spawn TWO crisp laser-bisected halves flying apart!
       const sliceAngle = Math.atan2(ob.y - py, ob.x - px) + Math.PI * 0.5;
       const nx = Math.cos(sliceAngle + Math.PI * 0.5);
       const ny = Math.sin(sliceAngle + Math.PI * 0.5);
@@ -798,7 +1309,7 @@
           color: ob.color,
           rim: ob.rim,
           core: ob.core,
-          cutColor: blade.main,
+          cutColor: ob.wasPerfect ? '#ffe14d' : blade.main,
           rot: ob.rot,
           vrot: side * (5.5 + Math.random() * 4),
           sliceAngle,
@@ -807,17 +1318,16 @@
         });
       });
 
-      // Juicy Flash slice spark burst + plasma cut line
-      spawnSparks(ob.x, ob.y, blade.main, 12, 310);
+      spawnSparks(ob.x, ob.y, ob.wasPerfect ? '#ffe14d' : blade.main, ob.wasPerfect ? 16 : 12, 330);
       spawnSparks(ob.x, ob.y, ob.color, 10, 240);
       shockwaves.push({
         x: ob.x,
         y: ob.y,
         radius: 6,
-        maxRadius: ob.radius * 2.3,
-        color: blade.main,
-        alpha: 0.85,
-        lineWidth: 3,
+        maxRadius: ob.radius * (ob.wasPerfect ? 2.9 : 2.3),
+        color: ob.wasPerfect ? '#ffe14d' : blade.main,
+        alpha: 0.9,
+        lineWidth: ob.wasPerfect ? 4 : 3,
         flatY: false,
       });
     });
@@ -825,7 +1335,6 @@
     avgX /= newSlices.length;
     avgY /= newSlices.length;
 
-    // Multi-slice bonus when slicing 2+ targets in ONE 360° spin!
     const multiCount = player.slashHitsThisSwing;
     let multiBonus = 0;
     if (multiCount >= 2 && newSlices.length >= 1) {
@@ -835,22 +1344,25 @@
     state.score += swingPoints + multiBonus;
     updateScoreUI();
 
-    // Hitstop + Screen Shake + Audio chime
-    state.hitstop = multiCount >= 2 ? 0.044 : 0.026;
-    triggerShake(multiCount >= 2 ? 7 : 3.5, 0.14);
-    state.flashColor = blade.main;
-    state.flashAlpha = multiCount >= 2 ? 0.18 : 0.08;
+    state.hitstop = multiCount >= 2 ? 0.044 : (anyPerfect ? 0.032 : 0.024);
+    triggerShake(multiCount >= 2 ? 7 : (anyPerfect ? 5 : 3.5), 0.14);
+    state.flashColor = anyPerfect ? '#ffe14d' : blade.main;
+    state.flashAlpha = multiCount >= 2 ? 0.19 : (anyPerfect ? 0.13 : 0.08);
     Audio.playSlice(state.combo, multiCount);
+    if (anyPerfect) Audio.playPerfect();
+    vibrate(multiCount >= 2 || anyPerfect ? [16, 18, 22] : 12);
 
-    // Floating Flash popup text
+    const totalGain = swingPoints + multiBonus;
     if (multiCount >= 3) {
-      spawnPopup(avgX, avgY - 24, `TRIPLE SLICE! +${swingPoints + multiBonus}`, '#ffe14d', 1.32);
+      spawnPopup(avgX, avgY - 24, `TRIPLE SLICE! +${totalGain}`, '#ffe14d', 1.32);
     } else if (multiCount === 2) {
-      spawnPopup(avgX, avgY - 20, `DOUBLE SLICE! +${swingPoints + multiBonus}`, '#39ff88', 1.2);
+      spawnPopup(avgX, avgY - 20, `DOUBLE SLICE! +${totalGain}`, '#39ff88', 1.2);
+    } else if (anyPerfect) {
+      spawnPopup(avgX, avgY - 20, `PERFECT! 2× +${totalGain}`, '#ffe14d', 1.18);
     } else if (!player.onGround && player.jumpsUsed === 2) {
-      spawnPopup(avgX, avgY - 16, `SKY SLASH! +${swingPoints}`, blade.main, 1.08);
+      spawnPopup(avgX, avgY - 16, `SKY SLASH! +${totalGain}`, blade.main, 1.08);
     } else {
-      spawnPopup(avgX, avgY - 14, `+${swingPoints}`, '#ffffff', 0.96);
+      spawnPopup(avgX, avgY - 14, `+${totalGain}`, '#ffffff', 0.96);
     }
   }
 
@@ -860,7 +1372,20 @@
   function updatePlaying(dt) {
     state.time += dt;
 
-    // Impact hitstop freeze-frame (keeps Flash slicing super punchy!)
+    if (state.touchHintTimer > 0) {
+      state.touchHintTimer -= dt;
+      if (state.touchHintTimer <= 0) {
+        ui.splitTouch.classList.add('faded');
+      }
+    }
+
+    if (state.rivalToastTimer > 0) {
+      state.rivalToastTimer -= dt;
+      if (state.rivalToastTimer <= 0) {
+        ui.rivalToast.classList.add('hidden');
+      }
+    }
+
     if (state.hitstop > 0) {
       state.hitstop -= dt;
       updateFX(dt * 0.25);
@@ -876,10 +1401,28 @@
     if (player.jumpBufferTimer > 0) player.jumpBufferTimer -= dt;
     if (player.slashBufferTimer > 0) player.slashBufferTimer -= dt;
     if (player.slashCooldown > 0) player.slashCooldown = Math.max(0, player.slashCooldown - dt);
-    if (player.slashTimer > 0) player.slashTimer = Math.max(0, player.slashTimer - dt);
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
 
-    // Execute buffered slash immediately when cooldown ends
+    if (player.slashTimer > 0) {
+      player.slashTimer = Math.max(0, player.slashTimer - dt);
+      // Anti-Spam Whiff Check when active swing ends without hitting anything!
+      if (player.slashTimer === 0 && player.slashActiveFlag) {
+        player.slashActiveFlag = false;
+        if (player.slashHitsThisSwing === 0) {
+          player.slashCooldown += PHYSICS.SLASH_WHIFF_PENALTY;
+          if (state.combo >= 2) {
+            state.combo = 0;
+            state.overdrive = false;
+            updateScoreUI();
+            spawnPopup(player.x, player.y - 62, 'WHIFF! COMBO RESET', '#9aa7c7', 0.92);
+          } else {
+            spawnPopup(player.x, player.y - 56, 'WHIFF', '#8d99b8', 0.82);
+          }
+          Audio.playWhiff();
+        }
+      }
+    }
+
     if (player.slashBufferTimer > 0 && player.slashCooldown <= 0) {
       tryExecuteSlash();
     }
@@ -892,20 +1435,18 @@
           g = PHYSICS.HOLD_GRAVITY;
           player.jumpHoldTimer += dt;
         } else if (!player.isHoldingJump) {
-          g = PHYSICS.RELEASE_GRAVITY; // Crisp short-hop release snap!
+          g = PHYSICS.RELEASE_GRAVITY;
         }
       }
 
       player.vy += g * dt;
       player.y += player.vy * dt;
 
-      // Ceiling clamp
       if (player.y - 48 < PHYSICS.CEIL_Y) {
         player.y = PHYSICS.CEIL_Y + 48;
         if (player.vy < 0) player.vy = 0;
       }
 
-      // Ground landing
       if (player.y >= PHYSICS.GROUND_Y) {
         player.y = PHYSICS.GROUND_Y;
         player.vy = 0;
@@ -915,7 +1456,6 @@
         spawnDustBurst(player.x, PHYSICS.GROUND_Y, 6, '#b8c9f0');
         updateJumpPips();
 
-        // Execute buffered jump on touchdown!
         if (player.jumpBufferTimer > 0) {
           tryExecuteJump();
         }
@@ -928,12 +1468,10 @@
       }
     }
 
-    // Double jump somersault spin decay
     if (player.doubleJumpSpin > 0) {
       player.doubleJumpSpin = Math.max(0, player.doubleJumpSpin - dt * 16);
     }
 
-    // Afterimage trail during slash, double-jump, or overdrive
     if (player.slashTimer > 0 || player.doubleJumpSpin > 0.2 || state.overdrive) {
       if (Math.random() < 0.65) {
         player.afterimages.push({
@@ -945,7 +1483,6 @@
       }
     }
 
-    // Update flowing crimson scarf nodes
     updateScarf(dt, scrollSpeed);
 
     // 3. Spawner (Reachability-Verified Waves!)
@@ -958,7 +1495,7 @@
       spawner.cooldownTimer = wave.nextDelay;
     }
 
-    // 4. Move All Obstacles First, Then Resolve 360° Slash Priority, Then Body/Breach
+    // 4. Move All Obstacles First, Then Unified 360° Slash Priority, Then Body/Breach
     const px = player.x;
     const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
 
@@ -968,7 +1505,6 @@
       ob.rot += ob.rotSpeed * dt;
     }
 
-    // Unified 360° slash check takes priority over body collision AND batches multi-slices cleanly!
     if (player.slashTimer > 0) {
       checkSlashCollisions();
     }
@@ -980,7 +1516,6 @@
         continue;
       }
 
-      // Check body collision (if not sliced)
       const dist = Math.hypot(ob.x - px, ob.y - py);
       const hitDist = PHYSICS.PLAYER_HIT_RADIUS + ob.radius * 0.78;
       if (!ob.hitPlayer && dist < hitDist) {
@@ -995,7 +1530,6 @@
         continue;
       }
 
-      // Check Breach (left edge escape)
       if (ob.x < -ob.radius - 10) {
         if (ob.kind === 'target' && !ob.breached && !ob.sliced) {
           onTargetBreach(ob);
@@ -1004,7 +1538,6 @@
       }
     }
 
-    // 5. Update Parallax & Visual FX
     updateParallax(dt, scrollSpeed);
     updateFX(dt);
   }
@@ -1032,7 +1565,6 @@
     for (let i = 1; i < player.scarfNodes.length; i++) {
       const prev = player.scarfNodes[i - 1];
       const cur = player.scarfNodes[i];
-      // Wind pushes scarf backward with gentle wave
       cur.x -= scrollSpeed * dt * 0.48;
       cur.y += Math.sin(state.time * 14 + i * 0.9) * 38 * dt;
 
@@ -1125,7 +1657,6 @@
   function render() {
     ctx.save();
 
-    // Camera screen shake
     if (state.shakeTime > 0 && state.shakeMag > 0) {
       const sx = (Math.random() - 0.5) * 2 * state.shakeMag;
       const sy = (Math.random() - 0.5) * 2 * state.shakeMag;
@@ -1157,12 +1688,15 @@
     const W = PHYSICS.WIDTH;
     const H = PHYSICS.HEIGHT;
 
-    // Dramatic Flash twilight-to-cyber-indigo sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, PHYSICS.GROUND_Y);
     if (state.overdrive) {
       sky.addColorStop(0, '#1a092e');
       sky.addColorStop(0.55, '#4c144a');
       sky.addColorStop(1, '#9e2648');
+    } else if (selectedMode === 'daily') {
+      sky.addColorStop(0, '#0a192f');
+      sky.addColorStop(0.58, '#1b2b52');
+      sky.addColorStop(1, '#543568');
     } else {
       sky.addColorStop(0, '#0f1530');
       sky.addColorStop(0.58, '#281f4d');
@@ -1171,7 +1705,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Giant stylized Flash moon/sun
     const moonX = 720;
     const moonY = 148;
     const halo = ctx.createRadialGradient(moonX, moonY, 35, moonX, moonY, 170);
@@ -1190,7 +1723,6 @@
     ctx.strokeStyle = 'rgba(255, 160, 120, 0.5)';
     ctx.stroke();
 
-    // Stylized drifting vector clouds
     ctx.fillStyle = 'rgba(255, 175, 195, 0.14)';
     for (const c of clouds) {
       ctx.beginPath();
@@ -1198,7 +1730,6 @@
       ctx.fill();
     }
 
-    // Distant mountain range silhouette
     ctx.fillStyle = '#181836';
     ctx.beginPath();
     ctx.moveTo(0, PHYSICS.GROUND_Y);
@@ -1213,7 +1744,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Parallax Cyber-Pagoda Spires
     for (const p of pagodas) {
       const baseY = PHYSICS.GROUND_Y;
       ctx.fillStyle = '#14142b';
@@ -1221,7 +1751,6 @@
       ctx.lineWidth = 2;
       ctx.fillRect(p.x, baseY - p.h, p.w, p.h);
 
-      // Curved pagoda eaves
       for (let t = 0; t < p.tiers; t++) {
         const ey = baseY - p.h + t * 34;
         const ew = p.w + 26 - t * 4;
@@ -1235,14 +1764,12 @@
         ctx.fill();
       }
 
-      // Warm lit dojo windows
       ctx.fillStyle = 'rgba(255, 196, 92, 0.58)';
       for (let wy = baseY - p.h + 22; wy < baseY - 24; wy += 24) {
         ctx.fillRect(p.x + p.w * 0.3, wy, p.w * 0.4, 8);
       }
     }
 
-    // Midground Torii Gates
     for (const t of toriis) {
       const s = t.scale;
       const baseY = PHYSICS.GROUND_Y;
@@ -1254,13 +1781,11 @@
       ctx.fillRect(22, -125, 12, 125);
       ctx.fillRect(-52, -134, 104, 14);
       ctx.fillRect(-44, -108, 88, 9);
-      // Hanging neon lantern under gate
       ctx.fillStyle = '#ff9d3b';
       ctx.fillRect(-5, -99, 10, 14);
       ctx.restore();
     }
 
-    // Drifting sakura / neon embers
     for (const pt of petals) {
       ctx.save();
       ctx.translate(pt.x, pt.y);
@@ -1272,7 +1797,6 @@
       ctx.restore();
     }
 
-    // Anime speed lines during high combo / overdrive!
     if (state.combo >= 5 && state.screen === 'playing') {
       const alpha = Math.min(0.28, (state.combo - 4) * 0.03);
       ctx.strokeStyle = state.overdrive
@@ -1294,7 +1818,6 @@
     const W = PHYSICS.WIDTH;
     const gy = PHYSICS.GROUND_Y;
 
-    // Main rooftop deck
     const deckGrad = ctx.createLinearGradient(0, gy, 0, PHYSICS.HEIGHT);
     deckGrad.addColorStop(0, '#2a2e4a');
     deckGrad.addColorStop(0.22, '#1a1d33');
@@ -1302,18 +1825,15 @@
     ctx.fillStyle = deckGrad;
     ctx.fillRect(0, gy, W, PHYSICS.HEIGHT - gy);
 
-    // Bold Flash ink top beam
     ctx.fillStyle = '#3b4269';
     ctx.fillRect(0, gy, W, 12);
 
-    // Neon rim accent
     const blade = getActiveBladeTheme();
     ctx.fillStyle = blade.main;
     ctx.globalAlpha = 0.55;
     ctx.fillRect(0, gy, W, 3);
     ctx.globalAlpha = 1;
 
-    // Scrolling rooftop tiles / planks
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1329,7 +1849,6 @@
       ctx.lineTo(x - 14, gy + 12);
       ctx.stroke();
 
-      // Wooden support pillar blocks below deck
       ctx.fillStyle = '#131629';
       ctx.fillRect(x + 12, gy + 14, 18, PHYSICS.HEIGHT - gy - 14);
       ctx.strokeRect(x + 12, gy + 14, 18, PHYSICS.HEIGHT - gy - 14);
@@ -1357,16 +1876,21 @@
       ctx.fillText(z.label, 12, z.y - 4);
     }
 
-    // Player 360° slash radius preview circle
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.32)';
+    const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.34)';
     ctx.beginPath();
-    ctx.arc(player.x, player.y - PHYSICS.PLAYER_CENTER_OFFSET, PHYSICS.SLASH_RADIUS, 0, Math.PI * 2);
+    ctx.arc(player.x, py, PHYSICS.SLASH_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner Perfect Slash 2x sweet-spot ring!
+    ctx.strokeStyle = 'rgba(255, 225, 77, 0.45)';
+    ctx.beginPath();
+    ctx.arc(player.x, py, PHYSICS.PERFECT_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
   function drawClusterHints() {
-    // Group obstacles sharing a groupTag and draw a crisp dotted multi-slice ring
     const groups = new Map();
     for (const ob of obstacles) {
       if (ob.groupTag && !ob.sliced) {
@@ -1400,7 +1924,6 @@
     c.strokeStyle = '#090b12';
 
     if (isBomb) {
-      // Menacing spiked crimson EMP Mine
       const spikes = 8;
       c.fillStyle = '#1f1624';
       c.beginPath();
@@ -1416,21 +1939,18 @@
       c.fill();
       c.stroke();
 
-      // Inner dark iron sphere
       c.fillStyle = '#2d1c30';
       c.beginPath();
       c.arc(0, 0, radius - 2, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
-      // Pulsing danger core
       const pulse = 0.72 + Math.sin(state.time * 16) * 0.28;
       c.fillStyle = `rgba(255, 42, 77, ${pulse})`;
       c.beginPath();
       c.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
       c.fill();
 
-      // Crisp X warning glyph
       c.strokeStyle = '#ffffff';
       c.lineWidth = 3;
       const s = 6;
@@ -1442,25 +1962,21 @@
     }
 
     if (archetype === 'bamboo') {
-      // Glowing emerald cyber-bamboo capsule
       c.fillStyle = color;
       c.beginPath();
       c.roundRect(-radius * 0.85, -radius * 0.92, radius * 1.7, radius * 1.84, 9);
       c.fill();
       c.stroke();
 
-      // Bamboo center ring
       c.fillStyle = rim;
       c.fillRect(-radius * 0.85, -4, radius * 1.7, 8);
       c.strokeRect(-radius * 0.85, -4, radius * 1.7, 8);
 
-      // Gloss highlight
       c.fillStyle = core;
       c.globalAlpha = 0.75;
       c.fillRect(-radius * 0.55, -radius * 0.7, 6, radius * 1.4);
       c.globalAlpha = 1;
     } else if (archetype === 'lantern') {
-      // Ornate amber cyber lantern (hexagon)
       c.fillStyle = color;
       c.beginPath();
       for (let i = 0; i < 6; i++) {
@@ -1474,18 +1990,15 @@
       c.fill();
       c.stroke();
 
-      // Inner warm glow
       c.fillStyle = core;
       c.beginPath();
       c.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
       c.fill();
 
-      // Top/bottom cap bands
       c.fillStyle = rim;
       c.fillRect(-radius * 0.55, -radius - 2, radius * 1.1, 6);
       c.fillRect(-radius * 0.55, radius - 4, radius * 1.1, 6);
     } else if (archetype === 'melon') {
-      // Fruit Ninja tribute: neon cyber-melon!
       c.fillStyle = rim;
       c.beginPath();
       c.arc(0, 0, radius, 0, Math.PI * 2);
@@ -1497,7 +2010,6 @@
       c.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
       c.fill();
 
-      // Inner starburst + seeds
       c.fillStyle = core;
       c.beginPath();
       c.arc(-radius * 0.22, -radius * 0.22, radius * 0.24, 0, Math.PI * 2);
@@ -1511,7 +2023,6 @@
         c.fill();
       }
     } else {
-      // Armored techno-shuriken core
       c.fillStyle = color;
       c.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -1540,11 +2051,13 @@
   }
 
   function drawObstacles() {
+    const px = player.x;
+    const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
+
     for (const ob of obstacles) {
       ctx.save();
       ctx.translate(ob.x, ob.y);
 
-      // Subtle glow halo so targets pop crisply against the background
       if (ob.kind === 'bomb') {
         const pulse = 1 + Math.sin(state.time * 14) * 0.14;
         ctx.strokeStyle = 'rgba(255, 42, 77, 0.55)';
@@ -1553,8 +2066,18 @@
         ctx.arc(0, 0, (ob.radius + 11) * pulse, 0, Math.PI * 2);
         ctx.stroke();
       } else {
-        ctx.fillStyle = ob.color;
-        ctx.globalAlpha = 0.16;
+        // Golden sweet-spot glint when inside the 2x PERFECT SLASH zone!
+        const dist = Math.hypot(ob.x - px, ob.y - py);
+        const inPerfectZone = state.screen === 'playing' && dist <= PHYSICS.PERFECT_RADIUS + ob.radius * 0.45;
+        if (inPerfectZone) {
+          ctx.strokeStyle = '#ffe14d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, ob.radius + 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = inPerfectZone ? '#ffe14d' : ob.color;
+        ctx.globalAlpha = inPerfectZone ? 0.30 : 0.16;
         ctx.beginPath();
         ctx.arc(0, 0, ob.radius + 9, 0, Math.PI * 2);
         ctx.fill();
@@ -1565,7 +2088,6 @@
       drawObstacleBody(ctx, ob.archetype, ob.radius, ob.color, ob.rim, ob.core, ob.kind === 'bomb');
       ctx.restore();
 
-      // Optional reachability debug tag
       if (state.debugArcs && ob.kind === 'target') {
         const j = requiredJumpsForY(ob.y);
         const tag = j === 0 ? 'LOW' : j === 1 ? 'JUMP' : '2× JUMP';
@@ -1586,20 +2108,15 @@
       ctx.translate(h.x, h.y);
       ctx.rotate(h.rot);
 
-      // Clip cleanly along the laser slice plane!
       ctx.save();
       ctx.beginPath();
       const clipSize = h.radius + 14;
-      if (h.side > 0) {
-        ctx.rect(-clipSize, 0, clipSize * 2, clipSize);
-      } else {
-        ctx.rect(-clipSize, -clipSize, clipSize * 2, clipSize);
-      }
+      if (h.side > 0) ctx.rect(-clipSize, 0, clipSize * 2, clipSize);
+      else ctx.rect(-clipSize, -clipSize, clipSize * 2, clipSize);
       ctx.clip();
       drawObstacleBody(ctx, h.archetype, h.radius, h.color, h.rim, h.core, false);
       ctx.restore();
 
-      // Glowing molten laser-cut seam!
       ctx.strokeStyle = h.cutColor;
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1636,7 +2153,6 @@
     const blinkHide = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0;
     if (blinkHide) return;
 
-    // Ground shadow
     const heightAboveGround = Math.max(0, PHYSICS.GROUND_Y - player.y);
     const shadowScale = Math.max(0.28, 1 - heightAboveGround / 360);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
@@ -1644,12 +2160,10 @@
     ctx.ellipse(player.x, PHYSICS.GROUND_Y + 2, 22 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flowing Crimson Scarf (drawn behind torso)
     if (player.scarfNodes.length > 1) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      // Ink outline
       ctx.strokeStyle = '#090b12';
       ctx.lineWidth = 11;
       ctx.beginPath();
@@ -1658,7 +2172,6 @@
         ctx.lineTo(player.scarfNodes[i].x, player.scarfNodes[i].y);
       }
       ctx.stroke();
-      // Vibrant crimson fabric
       ctx.strokeStyle = state.overdrive ? '#ffe14d' : '#ff3355';
       ctx.lineWidth = 6.5;
       ctx.stroke();
@@ -1668,7 +2181,6 @@
     ctx.save();
     ctx.translate(player.x, player.y - PHYSICS.PLAYER_CENTER_OFFSET);
 
-    // Character tilt/spin based on state
     if (player.slashTimer > 0) {
       const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE;
       ctx.rotate(progress * Math.PI * 2);
@@ -1677,10 +2189,9 @@
     } else if (!player.onGround) {
       ctx.rotate(Math.max(-0.32, Math.min(0.32, player.vy * 0.0005)));
     } else {
-      ctx.rotate(0.14); // dynamic ninja run lean
+      ctx.rotate(0.14);
     }
 
-    // Variable-jump boost thruster glow underfoot while holding Jump during ascent!
     if (!player.onGround && player.isHoldingJump && player.vy < 0 && player.jumpHoldTimer < player.maxHoldForCurrentJump) {
       ctx.save();
       ctx.fillStyle = blade.main;
@@ -1694,7 +2205,6 @@
       ctx.restore();
     }
 
-    // Subtle double-jump energy orb orbiting waist when air-jump is ready
     if (player.jumpsUsed < 2 && state.screen === 'playing') {
       const ox = Math.cos(state.time * 7) * 24;
       const oy = 10 + Math.sin(state.time * 7) * 5;
@@ -1710,32 +2220,22 @@
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
 
-    // Animated legs
     const stride = player.onGround ? Math.sin(player.runCycle * 2) * 11 : 6;
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 9;
-    // Back leg
     ctx.beginPath();
-    ctx.moveTo(-2, 10);
-    ctx.lineTo(-stride - 4, 24);
-    ctx.stroke();
-    // Front leg
-    ctx.beginPath();
-    ctx.moveTo(2, 10);
-    ctx.lineTo(stride + 5, 24);
+    ctx.moveTo(-2, 10); ctx.lineTo(-stride - 4, 24);
+    ctx.moveTo(2, 10);  ctx.lineTo(stride + 5, 24);
     ctx.stroke();
 
     ctx.strokeStyle = '#252d4a';
     ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(-2, 10);
-    ctx.lineTo(-stride - 4, 24);
-    ctx.moveTo(2, 10);
-    ctx.lineTo(stride + 5, 24);
+    ctx.moveTo(-2, 10); ctx.lineTo(-stride - 4, 24);
+    ctx.moveTo(2, 10);  ctx.lineTo(stride + 5, 24);
     ctx.stroke();
 
-    // Torso / Haori coat
     ctx.fillStyle = '#1b2238';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
@@ -1748,26 +2248,22 @@
     ctx.fill();
     ctx.stroke();
 
-    // Sash belt
     ctx.fillStyle = state.overdrive ? '#ffe14d' : '#ff3355';
     ctx.fillRect(-12, 2, 25, 6);
     ctx.strokeRect(-12, 2, 25, 6);
 
-    // Head
     ctx.fillStyle = '#14192b';
     ctx.beginPath();
     ctx.arc(1, -16, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glowing Cyber-Visor Eye Slit
     ctx.fillStyle = blade.main;
     ctx.shadowColor = blade.glow;
     ctx.shadowBlur = 8;
     ctx.fillRect(3, -18, 7, 3.2);
     ctx.shadowBlur = 0;
 
-    // Iconic Conical Ronin Kasa Hat!
     ctx.fillStyle = '#d9b56c';
     ctx.strokeStyle = '#090b12';
     ctx.lineWidth = 3;
@@ -1780,7 +2276,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Hat trim band
     ctx.strokeStyle = state.overdrive ? '#ffe14d' : '#ff3355';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1788,25 +2283,21 @@
     ctx.lineTo(16, -22);
     ctx.stroke();
 
-    // Held Laser Katana (when not in full 360 spin blur)
     if (player.slashTimer <= 0) {
       ctx.save();
       ctx.translate(6, 2);
       const bladeAngle = player.onGround ? -0.42 : (player.vy < 0 ? -1.05 : 0.35);
       ctx.rotate(bladeAngle);
 
-      // Hilt
       ctx.fillStyle = '#2c3554';
       ctx.strokeStyle = '#090b12';
       ctx.lineWidth = 2.5;
       ctx.fillRect(-10, -3, 12, 6);
       ctx.strokeRect(-10, -3, 12, 6);
 
-      // Tsuba guard
       ctx.fillStyle = '#ffd54f';
       ctx.fillRect(1, -6, 3.5, 12);
 
-      // Glowing Plasma Laser Blade!
       ctx.shadowColor = blade.glow;
       ctx.shadowBlur = 16;
       ctx.strokeStyle = blade.main;
@@ -1834,13 +2325,12 @@
     const blade = getActiveBladeTheme();
     const px = player.x;
     const py = player.y - PHYSICS.PLAYER_CENTER_OFFSET;
-    const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE; // 0 -> 1
+    const progress = 1 - player.slashTimer / PHYSICS.SLASH_ACTIVE;
     const r = PHYSICS.SLASH_RADIUS;
 
     ctx.save();
     ctx.translate(px, py);
 
-    // Subtle plasma fill disc
     const discGrad = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r);
     discGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
     discGrad.addColorStop(0.72, blade.trail);
@@ -1851,7 +2341,6 @@
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sweeping 360° Blazing Plasma Crescent Ribbon!
     const headAngle = player.slashAngleStart + progress * Math.PI * 2.55;
     const tailLen = Math.PI * 1.65;
     const segments = 26;
@@ -1865,7 +2354,6 @@
       const a0 = headAngle - tailLen * (1 - t0);
       const a1 = headAngle - tailLen * (1 - t1);
 
-      // Outer colored laser ribbon
       ctx.strokeStyle = blade.main;
       ctx.globalAlpha = t1 * (1 - progress * 0.45);
       ctx.lineWidth = 4 + t1 * 18;
@@ -1874,7 +2362,6 @@
       ctx.arc(0, 0, r - 6, a0, a1);
       ctx.stroke();
 
-      // White-hot inner edge
       ctx.strokeStyle = blade.core;
       ctx.globalAlpha = t1 * (1 - progress * 0.35);
       ctx.lineWidth = 1.5 + t1 * 7;
@@ -1883,7 +2370,6 @@
       ctx.stroke();
     }
 
-    // Extended laser sword tip at the leading edge of the 360° spin!
     ctx.globalAlpha = 1 - progress * 0.3;
     ctx.strokeStyle = blade.main;
     ctx.lineWidth = 8;
@@ -1910,11 +2396,8 @@
       ctx.strokeStyle = s.color;
       ctx.lineWidth = s.lineWidth;
       ctx.beginPath();
-      if (s.flatY) {
-        ctx.ellipse(s.x, s.y, s.radius, s.radius * 0.34, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-      }
+      if (s.flatY) ctx.ellipse(s.x, s.y, s.radius, s.radius * 0.34, 0, 0, Math.PI * 2);
+      else ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -1976,13 +2459,13 @@
   // ==========================================================================
   let lastFrameTime = performance.now();
   let accumulator = 0;
-  const FIXED_DT = 1 / 120; // 120Hz internal physics = identical jump heights on 60/120/144Hz monitors!
+  const FIXED_DT = 1 / 120;
 
   function loop(now) {
     const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    if (state.screen === 'playing') {
+    if (state.screen === 'playing' && !hubState.open) {
       accumulator += rawDt;
       while (accumulator >= FIXED_DT) {
         updatePlaying(FIXED_DT);
@@ -1991,7 +2474,6 @@
     } else if (state.screen === 'title') {
       updateTitleDemo(rawDt);
     } else {
-      // Gently finish visual fades on game over
       if (state.gameOverLockout > 0) {
         state.gameOverLockout = Math.max(0, state.gameOverLockout - rawDt);
       }
@@ -2003,5 +2485,6 @@
   }
 
   syncPickerUI();
+  checkInviteUrlOnBoot();
   requestAnimationFrame(loop);
 })();
